@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+acad-mcp/
+.cursor/
+Planos/
+salida/
+app/sesiones/
+TORRES.dwg
+croquis.jpeg
+croquis.pdf
+*.bak

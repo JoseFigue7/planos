@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planos</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.45 "Segoe UI", sans-serif; color: #1c1c1c; background: #f4f5f7; }
+    header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd; }
+    header strong { font-size: 18px; }
+    header span { color: #555; margin-left: 8px; }
+    main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; padding: 16px; min-height: calc(100vh - 58px); }
+    .panel { background: #fff; border: 1px solid #ddd; padding: 16px; }
+    img.croquis { width: 100%; height: auto; background: #eee; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    h2 { font-size: 15px; margin: 18px 0 8px; }
+    p.ayuda { color: #444; margin-top: 0; }
+    .duda { border: 1px solid #e0b4b4; background: #fff8f8; padding: 12px; margin-bottom: 10px; }
+    .duda.lista { border-color: #cfcfcf; background: #fafafa; }
+    .detalle { color: #555; font-size: 14px; margin: 4px 0 10px; }
+    button, .archivo { font: inherit; }
+    button { background: #1d4e89; color: #fff; border: 0; padding: 8px 12px; margin: 0 6px 6px 0; cursor: pointer; }
+    button.sec { background: #fff; color: #1c1c1c; border: 1px solid #999; }
+    button:disabled { background: #b9b9b9; cursor: not-allowed; }
+    input { font: inherit; padding: 7px 8px; border: 1px solid #aaa; width: 140px; margin-right: 6px; }
+    input.largo { width: 100%; }
+    .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    #inicio { max-width: 640px; }
+    .oculto { display: none; }
+    ul { margin: 8px 0; padding-left: 18px; }
+    a.pdf { display: inline-block; margin-right: 12px; }
+    .aviso { color: #8a1f1f; }
+    svg.plano { width: 100%; height: auto; background: #fff; touch-action: none; user-select: none; }
+    .metros { display: grid; grid-template-columns: 1fr 90px; gap: 6px 8px; align-items: center; margin: 8px 0 14px; }
+    .metros input { width: 90px; margin: 0; }
+    label.lado { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+  </style>
+</head>
+<body>
+  <header><strong>Planos</strong><span>Croquis, preguntas y PDF</span></header>
+  <main id="pantalla">
+    <section class="panel" id="inicio">
+      <h1>Sube el croquis</h1>
+      <p class="ayuda">La foto se muestra aquí. Si una cifra no se entiende, o no está claro si es una medida, la aplicación pregunta. El PDF se hace cuando esas preguntas quedan respondidas.</p>
+      <input id="archivo" class="archivo" type="file" accept="image/*,.pdf">
+      <p><button id="continuar" disabled>Continuar</button></p>
+      <p id="error" class="aviso"></p>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let sesion = null;
+    let archivo = null;
+    let vista = "preguntas";
+    let seleccion = null;
+    let arrastre = null;
+
+    $("archivo").addEventListener("change", () => {
+      archivo = $("archivo").files[0] || null;
+      $("continuar").disabled = !archivo;
+      $("error").textContent = "";
+    });
+
+    $("continuar").addEventListener("click", async () => {
+      $("error").textContent = "Leyendo el archivo…";
+      const datos = new Uint8Array(await archivo.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < datos.length; i += 0x8000) {
+        bin += String.fromCharCode(...datos.subarray(i, i + 0x8000));
+      }
+      const b64 = btoa(bin);
+      const r = await fetch("/api/subir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: archivo.name, datos: b64 }),
+      });
+      const data = await r.json();
+      if (!r.ok) { $("error").textContent = data.error || "No se pudo subir."; return; }
+      location.search = "?s=" + data.id;
+    });
+
+    function pregunta(d) {
+      const caja = document.createElement("article");
+      caja.className = "duda" + (d.respuesta ? " lista" : "");
+      const titulo = document.createElement("strong");
+      titulo.textContent = d.pregunta;
+      caja.appendChild(titulo);
+      if (d.detalle) {
+        const det = document.createElement("div");
+        det.className = "detalle";
+        det.textContent = d.detalle;
+        caja.appendChild(det);
+      }
+      if (d.respuesta) {
+        const hecho = document.createElement("div");
+        hecho.textContent = textoRespuesta(d);
+        caja.appendChild(hecho);
+        return caja;
+      }
+      const fila = document.createElement("div");
+      fila.className = "fila";
+      if (d.tipo === "confirmar") {
+        fila.appendChild(boton("Sí, usarla", () => enviar(d.id, "confirmar")));
+        fila.appendChild(boton("No es medida", () => enviar(d.id, "descartar"), true));
+        const num = input("number");
+        num.placeholder = "Otro valor";
+        fila.appendChild(num);
+        fila.appendChild(boton("Usar este", () => enviar(d.id, "valor", num.value)));
+      } else if (d.tipo === "si_no") {
+        fila.appendChild(boton("Sí", () => enviar(d.id, "si")));
+        fila.appendChild(boton("No", () => enviar(d.id, "no"), true));
+      } else if (d.tipo === "numero") {
+        const num = input("number");
+        num.placeholder = "Metros";
+        fila.appendChild(num);
+        fila.appendChild(boton("Responder", () => enviar(d.id, "valor", num.value)));
+      } else {
+        const txt = input("text");
+        txt.className = "largo";
+        txt.placeholder = "Escribe la respuesta";
+        fila.appendChild(txt);
+        fila.appendChild(boton("Responder", () => enviar(d.id, "texto", null, txt.value)));
+      }
+      caja.appendChild(fila);
+      return caja;
+    }
+
+    function textoRespuesta(d) {
+      const r = d.respuesta;
+      if (r.accion === "confirmar") return "Respuesta: sí, se usa " + d.valor + " m.";
+      if (r.accion === "descartar" || r.accion === "no") return "Respuesta: no entra al plano.";
+      if (r.accion === "si") return "Respuesta: sí.";
+      if (r.accion === "valor") return "Respuesta: " + r.valor + " m.";
+      return "Respuesta: " + (r.nota || r.valor || "anotada");
+    }
+
+    function boton(texto, fn, sec) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = texto;
+      if (sec) b.className = "sec";
+      b.addEventListener("click", fn);
+      return b;
+    }
+
+    function input(tipo) {
+      const i = document.createElement("input");
+      i.type = tipo;
+      if (tipo === "number") { i.step = "0.01"; i.min = "0"; }
+      return i;
+    }
+
+    async function enviar(id, accion, valor, nota) {
+      if ((accion === "valor" || accion === "texto") && (valor === "" || valor == null) && !nota) return;
+      const r = await fetch("/api/sesion/" + sesion.id + "/respuesta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, accion, valor: valor === "" || valor == null ? null : Number(valor) || valor, nota: nota || "" }),
+      });
+      sesion = await r.json();
+      pintar();
+    }
+
+    async function abrirUbicacion() {
+      const r = await fetch("/api/sesion/" + sesion.id + "/preparar", { method: "POST" });
+      const data = await r.json();
+      if (!r.ok) { alert(data.error || "No se pudo abrir el predio."); return; }
+      sesion = data;
+      seleccion = (sesion.piezas[0] && sesion.piezas[0].id) || null;
+      vista = "ubicar";
+      pintar();
+    }
+
+    function predio() {
+      if (sesion.modo === "croquis") return { ancho: sesion.lectura.predio[0], fondo: sesion.lectura.predio[1] };
+      const leer = (id) => {
+        const d = sesion.dudas.find((x) => x.id === id);
+        if (!d || !d.respuesta) return 0;
+        return d.respuesta.accion === "confirmar" ? Number(d.valor) : Number(d.respuesta.valor);
+      };
+      return { ancho: leer("ancho"), fondo: leer("fondo") };
+    }
+
+    function anguloDe(p) { return p.ang || 0; }
+
+    function localAMundo(p, lx, ly) {
+      const a = anguloDe(p) * Math.PI / 180;
+      const c = Math.cos(a), s = Math.sin(a);
+      const dx = lx - p.w / 2, dy = ly - p.h / 2;
+      const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+      return [cx + dx * c - dy * s, cy + dx * s + dy * c];
+    }
+
+    function contorno(p) {
+      const local = p.forma === "torre" ? p.verts : [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]];
+      return local.map(([x, y]) => localAMundo(p, x, y));
+    }
+
+    function encajar(p, pred) {
+      const pts = contorno(p);
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      const minx = Math.min(...xs), maxx = Math.max(...xs);
+      const miny = Math.min(...ys), maxy = Math.max(...ys);
+      let dx = 0, dy = 0;
+      if (maxx - minx <= pred.ancho) {
+        if (minx < 0) dx = -minx;
+        else if (maxx > pred.ancho) dx = pred.ancho - maxx;
+      } else dx = -minx;
+      if (maxy - miny <= pred.fondo) {
+        if (miny < 0) dy = -miny;
+        else if (maxy > pred.fondo) dy = pred.fondo - maxy;
+      } else dy = -miny;
+      p.x += dx;
+      p.y += dy;
+    }
+
+    function extremo(pts, dx, dy) {
+      let mejor = -Infinity;
+      pts.forEach((q) => { mejor = Math.max(mejor, q[0] * dx + q[1] * dy); });
+      const sel = pts.filter((q) => Math.abs(q[0] * dx + q[1] * dy - mejor) < 1e-4);
+      return [sel.reduce((s, q) => s + q[0], 0) / sel.length, sel.reduce((s, q) => s + q[1], 0) / sel.length];
+    }
+
+    function rayoSegmento(ox, oy, dx, dy, ax, ay, bx, by) {
+      const ex = bx - ax, ey = by - ay;
+      const det = dx * ey - dy * ex;
+      if (Math.abs(det) < 1e-9) return null;
+      const rx = ax - ox, ry = ay - oy;
+      const t = (rx * ey - ry * ex) / det;
+      const u = (rx * dy - ry * dx) / det;
+      if (t > 1e-4 && u >= -1e-6 && u <= 1 + 1e-6) return t;
+      return null;
+    }
+
+    function dentro(x, y, poly) {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-15) + xi) c = !c;
+      }
+      return c;
+    }
+
+    function claros(p, pred) {
+      const propio = contorno(p);
+      const otros = sesion.piezas.filter((o) => o.id !== p.id).map((o) => ({ nombre: o.nombre, poly: contorno(o) }));
+      const dirs = [["izquierda", -1, 0], ["derecha", 1, 0], ["abajo", 0, -1], ["arriba", 0, 1]];
+      const salida = {};
+      dirs.forEach(([nombre, dx, dy]) => {
+        const [ox, oy] = extremo(propio, dx, dy);
+        let mejor = dx > 0 ? pred.ancho - ox : dx < 0 ? ox : dy > 0 ? pred.fondo - oy : oy;
+        if (mejor < 0) mejor = 0;
+        let destino = "orilla";
+        if (otros.some((o) => dentro(ox, oy, o.poly))) {
+          mejor = 0; destino = "encima";
+        } else {
+          otros.forEach((o) => {
+            for (let i = 0; i < o.poly.length; i++) {
+              const a = o.poly[i], b = o.poly[(i + 1) % o.poly.length];
+              const golpe = rayoSegmento(ox, oy, dx, dy, a[0], a[1], b[0], b[1]);
+              if (golpe != null && golpe < mejor) { mejor = golpe; destino = o.nombre; }
+            }
+          });
+        }
+        salida[nombre] = { metros: mejor, x1: ox, y1: oy, x2: ox + dx * mejor, y2: oy + dy * mejor, destino };
+      });
+      return salida;
+    }
+
+    function normAng(a) {
+      a = a % 360;
+      if (a < 0) a += 360;
+      return Math.round(a * 100) / 100;
+    }
+
+    function puntoMundo(ev, pred, geo) {
+      const svg = document.querySelector("svg.plano");
+      const pt = svg.createSVGPoint();
+      pt.x = ev.clientX;
+      pt.y = ev.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      return [(p.x - geo.pad) / geo.esc, pred.fondo - (p.y - geo.pad) / geo.esc];
+    }
+
+    function pintar() {
+      if (vista === "ubicar" && sesion.pendientes === 0) {
+        pintarUbicacion();
+        return;
+      }
+      const main = $("pantalla");
+      main.innerHTML = "";
+      const foto = document.createElement("section");
+      foto.className = "panel";
+      const img = document.createElement("img");
+      img.className = "croquis";
+      img.alt = "Croquis subido";
+      img.src = "/api/imagen/" + sesion.id;
+      foto.appendChild(img);
+      const lado = document.createElement("section");
+      lado.className = "panel";
+      const h = document.createElement("h1");
+      h.textContent = sesion.pendientes ? "Hay " + sesion.pendientes + " pregunta" + (sesion.pendientes === 1 ? "" : "s") : "Ahora acomoda la torre y los equipos";
+      lado.appendChild(h);
+      const ayuda = document.createElement("p");
+      ayuda.className = "ayuda";
+      ayuda.textContent = sesion.pendientes
+        ? (sesion.modo === "croquis"
+          ? "Lo que ya se lee del croquis se dibuja. Estas preguntas son las cifras dudosas."
+          : "Esta foto no trae una lectura hecha. Responde mirando el croquis. Puedes agregar equipos.")
+        : "Antes del PDF vas a ubicar la torre, los equipos y la puerta, con los metros a cada orilla.";
+      lado.appendChild(ayuda);
+      sesion.dudas.forEach((d) => lado.appendChild(pregunta(d)));
+      if (sesion.modo === "preguntas") lado.appendChild(formularioEquipo());
+      if (sesion.modo === "croquis") lado.appendChild(listaLectura());
+      if (sesion.pendientes) {
+        const espera = boton("Faltan preguntas", () => {});
+        espera.disabled = true;
+        lado.appendChild(espera);
+      } else {
+        lado.appendChild(boton("Acomodar torre y equipos", abrirUbicacion));
+      }
+      const links = document.createElement("div");
+      if (sesion.pdf) {
+        const p = document.createElement("p");
+        p.appendChild(enlace("PDF de planta", sesion.pdf.planta));
+        if (sesion.pdf.elevacion) p.appendChild(enlace("PDF de elevación", sesion.pdf.elevacion));
+        links.appendChild(p);
+      }
+      lado.appendChild(links);
+      main.appendChild(foto);
+      main.appendChild(lado);
+    }
+
+    function enlace(texto, nombre) {
+      const a = document.createElement("a");
+      a.className = "pdf";
+      a.href = "/api/pdf/" + sesion.id + "/" + nombre;
+      a.target = "_blank";
+      a.textContent = texto;
+      return a;
+    }
+
+    function listaLectura() {
+      const box = document.createElement("div");
+      const h = document.createElement("h2");
+      h.textContent = "Esto se dibuja";
+      box.appendChild(h);
+      const L = sesion.lectura;
+      const ul = document.createElement("ul");
+      [
+        "Predio " + L.predio[0] + " × " + L.predio[1] + " m",
+        "Rectángulo de CWP " + L.plinto[0] + " × " + L.plinto[1] + " m, con dos CWP de " + L.cwp[0] + " × " + L.cwp[1] + " m",
+        "Paredilla " + L.paredilla[0] + " × " + L.paredilla[1] + " m",
+        "Cuarto eléctrico " + L.cuarto[0] + " × " + L.cuarto[1] + " m",
+        "Torre, base " + L.torre_base + " m, altura " + L.torre_altura + " m. La punta no se acota.",
+      ].forEach((t) => {
+        const li = document.createElement("li");
+        li.textContent = t;
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      return box;
+    }
+
+    function formularioEquipo() {
+      const box = document.createElement("div");
+      const h = document.createElement("h2");
+      h.textContent = "Equipos";
+      box.appendChild(h);
+      if (sesion.equipos.length) {
+        const ul = document.createElement("ul");
+        sesion.equipos.forEach((e) => {
+          const li = document.createElement("li");
+          li.textContent = e.nombre + " " + e.ancho + " × " + e.alto + " m";
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      const fila = document.createElement("div");
+      fila.className = "fila";
+      const nom = input("text"); nom.placeholder = "Nombre"; nom.className = "largo";
+      const an = input("number"); an.placeholder = "Ancho";
+      const al = input("number"); al.placeholder = "Alto";
+      fila.append(nom, an, al, boton("Agregar", async () => {
+        if (!nom.value || !an.value || !al.value) return;
+        const r = await fetch("/api/sesion/" + sesion.id + "/equipo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre: nom.value, ancho: Number(an.value), alto: Number(al.value) }),
+        });
+        sesion = await r.json();
+        pintar();
+      }));
+      box.appendChild(fila);
+      return box;
+    }
+
+    async function exportarPdf() {
+      const r = await fetch("/api/sesion/" + sesion.id + "/exportar", { method: "POST" });
+      const data = await r.json();
+      if (!r.ok) { alert(data.error || "No se pudo exportar."); return; }
+      sesion = data;
+      pintar();
+    }
+
+    function pintarUbicacion() {
+      const main = $("pantalla");
+      main.innerHTML = "";
+      const foto = document.createElement("section");
+      foto.className = "panel";
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.classList.add("plano");
+      foto.appendChild(svg);
+      const lado = document.createElement("section");
+      lado.className = "panel";
+      const h = document.createElement("h1");
+      h.textContent = "Ubica la torre y los equipos";
+      lado.appendChild(h);
+      const ayuda = document.createElement("p");
+      ayuda.className = "ayuda";
+      ayuda.textContent = "Arrastra para mover. El punto azul gira la pieza. La línea punteada sale del lado que más sobresale y se detiene en el siguiente objeto, o en la orilla si no hay nada.";
+      lado.appendChild(ayuda);
+      const lista = document.createElement("div");
+      lista.id = "lista-piezas";
+      lado.appendChild(lista);
+      const medidas = document.createElement("div");
+      medidas.id = "medidas";
+      lado.appendChild(medidas);
+      const puertaBox = document.createElement("div");
+      puertaBox.id = "puerta";
+      lado.appendChild(puertaBox);
+      lado.appendChild(boton("Volver a las preguntas", () => { vista = "preguntas"; pintar(); }, true));
+      const exp = boton("Exportar PDF", exportarPdf);
+      lado.appendChild(exp);
+      const links = document.createElement("div");
+      links.id = "links-pdf";
+      lado.appendChild(links);
+      main.appendChild(foto);
+      main.appendChild(lado);
+      svg.addEventListener("pointerdown", empezarArrastre);
+      if (!window.__planosArrastre) {
+        window.addEventListener("pointermove", moverArrastre);
+        window.addEventListener("pointerup", soltarArrastre);
+        window.__planosArrastre = true;
+      }
+      refrescarUbicacion();
+    }
+
+    function empezarArrastre(ev) {
+      const nodo = ev.target.closest("[data-id]");
+      if (!nodo) return;
+      const id = nodo.getAttribute("data-id");
+      const pred = predio();
+      const esc = escala(pred).esc;
+      if (id === "puerta") {
+        arrastre = { tipo: "puerta", desde: sesion.puerta.desde, cx: ev.clientX, cy: ev.clientY, esc };
+      } else if (id === "giro") {
+        const p = sesion.piezas.find((x) => x.id === seleccion);
+        const [mx, my] = puntoMundo(ev, pred, escala(pred));
+        const base = Math.atan2(my - (p.y + p.h / 2), mx - (p.x + p.w / 2)) * 180 / Math.PI;
+        arrastre = { tipo: "giro", id: p.id, ang: anguloDe(p), base };
+      } else {
+        const p = sesion.piezas.find((x) => x.id === id);
+        seleccion = id;
+        arrastre = { tipo: "pieza", id, x: p.x, y: p.y, cx: ev.clientX, cy: ev.clientY, esc };
+      }
+    }
+
+    function moverArrastre(ev) {
+      if (!arrastre) return;
+      const pred = predio();
+      const dx = (ev.clientX - arrastre.cx) / arrastre.esc;
+      const dy = -(ev.clientY - arrastre.cy) / arrastre.esc;
+      if (arrastre.tipo === "giro") {
+        const p = sesion.piezas.find((x) => x.id === arrastre.id);
+        const [mx, my] = puntoMundo(ev, pred, escala(pred));
+        const ahora = Math.atan2(my - (p.y + p.h / 2), mx - (p.x + p.w / 2)) * 180 / Math.PI;
+        p.ang = normAng(arrastre.ang + (ahora - arrastre.base));
+        encajar(p, pred);
+      } else if (arrastre.tipo === "pieza") {
+        const p = sesion.piezas.find((x) => x.id === arrastre.id);
+        p.x = arrastre.x + dx;
+        p.y = arrastre.y + dy;
+        encajar(p, pred);
+      } else {
+        const vertical = sesion.puerta.lado === "oeste" || sesion.puerta.lado === "este";
+        const largo = vertical ? pred.fondo : pred.ancho;
+        sesion.puerta.desde = clamp(arrastre.desde + (vertical ? dy : dx), 0, largo - sesion.puerta.ancho);
+      }
+      refrescarUbicacion();
+    }
+
+    async function soltarArrastre() {
+      if (!arrastre) return;
+      arrastre = null;
+      await guardarUbicacion();
+    }
+
+    async function guardarUbicacion() {
+      const r = await fetch("/api/sesion/" + sesion.id + "/ubicar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ piezas: sesion.piezas, puerta: sesion.puerta }),
+      });
+      const data = await r.json();
+      if (r.ok) sesion.piezas = data.piezas, sesion.puerta = data.puerta;
+      refrescarUbicacion();
+    }
+
+    function escala(pred) {
+      const W = 680, H = 760, pad = 54;
+      const esc = Math.min((W - pad * 2) / pred.ancho, (H - pad * 2) / pred.fondo);
+      return { W, H, pad, esc };
+    }
+
+    function aSvg(x, y, pred, geo) {
+      return [geo.pad + x * geo.esc, geo.pad + (pred.fondo - y) * geo.esc];
+    }
+
+    function refrescarUbicacion() {
+      const svg = document.querySelector("svg.plano");
+      if (!svg) return;
+      const pred = predio();
+      const geo = escala(pred);
+      svg.setAttribute("viewBox", "0 0 " + geo.W + " " + geo.H);
+      svg.replaceChildren();
+      const [x0, y0] = aSvg(0, pred.fondo, pred, geo);
+      const marco = ns("rect", { x: x0, y: y0, width: pred.ancho * geo.esc, height: pred.fondo * geo.esc, fill: "#fff", stroke: "#1d4e89", "stroke-width": 2 });
+      svg.appendChild(marco);
+      dibujarPuerta(svg, pred, geo);
+      sesion.piezas.forEach((p) => svg.appendChild(dibujoPieza(p, pred, geo)));
+      const sel = sesion.piezas.find((p) => p.id === seleccion) || sesion.piezas[0];
+      if (sel) {
+        dibujarClaros(svg, sel, pred, geo);
+        dibujarGiro(svg, sel, pred, geo);
+      }
+      panelPiezas();
+      panelMedidas(sel, pred);
+      panelPuerta(pred);
+      const links = document.getElementById("links-pdf");
+      if (links) {
+        links.innerHTML = "";
+        if (sesion.pdf) {
+          links.appendChild(enlace("PDF de planta", sesion.pdf.planta));
+          if (sesion.pdf.elevacion) links.appendChild(enlace("PDF de elevación", sesion.pdf.elevacion));
+        }
+      }
+    }
+
+    function dibujoPieza(p, pred, geo) {
+      const g = ns("g", { "data-id": p.id, cursor: "grab" });
+      const pts = contorno(p).map((q) => aSvg(q[0], q[1], pred, geo).join(",")).join(" ");
+      g.appendChild(ns("polygon", { points: pts, fill: p.id === seleccion ? "#d9e6f5" : "#e7eef8", stroke: "#1d4e89", "stroke-width": 2 }));
+      (p.hijos || []).forEach((h) => {
+        const caja = [[h.dx, h.dy], [h.dx + h.w, h.dy], [h.dx + h.w, h.dy + h.h], [h.dx, h.dy + h.h]];
+        const hp = caja.map(([x, y]) => localAMundo(p, x, y)).map((q) => aSvg(q[0], q[1], pred, geo).join(",")).join(" ");
+        g.appendChild(ns("polygon", { points: hp, fill: "none", stroke: "#1d4e89" }));
+      });
+      const [tx, ty] = aSvg(p.x + p.w / 2, p.y + p.h / 2, pred, geo);
+      const texto = ns("text", { x: tx, y: ty, "text-anchor": "middle", "font-size": 13, fill: "#1d4e89" });
+      texto.textContent = p.nombre;
+      g.appendChild(texto);
+      g.addEventListener("pointerdown", () => { seleccion = p.id; });
+      return g;
+    }
+
+    function dibujarGiro(svg, p, pred, geo) {
+      const punta = localAMundo(p, p.w / 2, p.h);
+      const mango = localAMundo(p, p.w / 2, p.h + 0.7);
+      const [x1, y1] = aSvg(punta[0], punta[1], pred, geo);
+      const [x2, y2] = aSvg(mango[0], mango[1], pred, geo);
+      const g = ns("g", { "data-id": "giro", cursor: "grab" });
+      g.appendChild(ns("line", { x1, y1, x2, y2, stroke: "#1d4e89", "stroke-width": 1.5 }));
+      g.appendChild(ns("circle", { cx: x2, cy: y2, r: 9, fill: "#1d4e89" }));
+      svg.appendChild(g);
+    }
+
+    function dibujarClaros(svg, p, pred, geo) {
+      const c = claros(p, pred);
+      ["izquierda", "derecha", "abajo", "arriba"].forEach((lado) => {
+        const m = c[lado];
+        if (m.metros < 0.04 || m.destino === "encima") return;
+        lineaCota(svg, m.x1, m.y1, m.x2, m.y2, pred, geo, m.metros);
+      });
+    }
+
+    function lineaCota(svg, x1, y1, x2, y2, pred, geo, metros) {
+      const [a, b] = aSvg(x1, y1, pred, geo);
+      const [c, d] = aSvg(x2, y2, pred, geo);
+      svg.appendChild(ns("line", { x1: a, y1: b, x2: c, y2: d, stroke: "#666", "stroke-dasharray": "4 3" }));
+      const texto = ns("text", { x: (a + c) / 2 + 4, y: (b + d) / 2 - 4, "font-size": 12, fill: "#333" });
+      texto.textContent = metros.toFixed(2);
+      svg.appendChild(texto);
+    }
+
+    function dibujarPuerta(svg, pred, geo) {
+      const pu = sesion.puerta;
+      const g = ns("g", { "data-id": "puerta", cursor: "grab" });
+      let x, y, w, h;
+      if (pu.lado === "oeste") { x = 0; y = pu.desde; w = 0.35; h = pu.ancho; }
+      else if (pu.lado === "este") { x = pred.ancho - 0.35; y = pu.desde; w = 0.35; h = pu.ancho; }
+      else if (pu.lado === "sur") { x = pu.desde; y = 0; w = pu.ancho; h = 0.35; }
+      else { x = pu.desde; y = pred.fondo - 0.35; w = pu.ancho; h = 0.35; }
+      const [sx, sy] = aSvg(x, y + h, pred, geo);
+      g.appendChild(ns("rect", { x: sx, y: sy, width: Math.max(8, w * geo.esc), height: Math.max(8, h * geo.esc), fill: "#c0392b" }));
+      svg.appendChild(g);
+    }
+
+    function panelPiezas() {
+      const box = document.getElementById("lista-piezas");
+      if (!box) return;
+      box.innerHTML = "";
+      sesion.piezas.forEach((p) => {
+        const b = boton(p.nombre, () => { seleccion = p.id; refrescarUbicacion(); }, p.id !== seleccion);
+        box.appendChild(b);
+      });
+    }
+
+    function panelMedidas(p, pred) {
+      const box = document.getElementById("medidas");
+      if (!box || !p) return;
+      const c = claros(p, pred);
+      const activo = document.activeElement && box.contains(document.activeElement);
+      if (activo) return;
+      box.innerHTML = "";
+      const titulo = document.createElement("h2");
+      titulo.textContent = p.nombre + " — al siguiente objeto o a la orilla";
+      box.appendChild(titulo);
+      const grid = document.createElement("div");
+      grid.className = "metros";
+      const mover = { izquierda: [1, 0], derecha: [-1, 0], abajo: [0, 1], arriba: [0, -1] };
+      [["Izquierda", "izquierda"], ["Derecha", "derecha"], ["Abajo", "abajo"], ["Arriba", "arriba"]].forEach(([texto, lado]) => {
+        const lab = document.createElement("span");
+        const llega = c[lado].destino === "orilla" ? "orilla" : c[lado].destino === "encima" ? "encima" : c[lado].destino;
+        lab.textContent = texto + " → " + llega;
+        const inp = input("number");
+        inp.value = c[lado].metros.toFixed(2);
+        inp.addEventListener("change", async () => {
+          const delta = Number(inp.value) - claros(p, pred)[lado].metros;
+          p.x += mover[lado][0] * delta;
+          p.y += mover[lado][1] * delta;
+          encajar(p, pred);
+          await guardarUbicacion();
+        });
+        grid.append(lab, inp);
+      });
+      const labG = document.createElement("span");
+      labG.textContent = "Giro (grados)";
+      const giro = input("number");
+      giro.min = "0";
+      giro.max = "360";
+      giro.step = "0.1";
+      giro.value = anguloDe(p).toFixed(1);
+      giro.addEventListener("change", async () => {
+        p.ang = normAng(Number(giro.value));
+        encajar(p, pred);
+        await guardarUbicacion();
+      });
+      grid.append(labG, giro);
+      box.appendChild(grid);
+    }
+
+    function panelPuerta(pred) {
+      const box = document.getElementById("puerta");
+      if (!box) return;
+      const activo = document.activeElement && box.contains(document.activeElement);
+      if (activo) return;
+      const pu = sesion.puerta;
+      const vertical = pu.lado === "oeste" || pu.lado === "este";
+      const largo = vertical ? pred.fondo : pred.ancho;
+      const resto = largo - (pu.desde + pu.ancho);
+      box.innerHTML = "";
+      const titulo = document.createElement("h2");
+      titulo.textContent = "Puerta";
+      box.appendChild(titulo);
+      const lados = document.createElement("div");
+      [["oeste", "Izquierda"], ["este", "Derecha"], ["sur", "Abajo"], ["norte", "Arriba"]].forEach(([id, nombre]) => {
+        const b = boton(nombre, async () => { sesion.puerta.lado = id; await guardarUbicacion(); }, id !== pu.lado);
+        lados.appendChild(b);
+      });
+      box.appendChild(lados);
+      const grid = document.createElement("div");
+      grid.className = "metros";
+      const an = input("number"); an.value = pu.ancho.toFixed(2);
+      const de = input("number"); de.value = pu.desde.toFixed(2);
+      an.addEventListener("change", async () => { sesion.puerta.ancho = Number(an.value); await guardarUbicacion(); });
+      de.addEventListener("change", async () => { sesion.puerta.desde = Number(de.value); await guardarUbicacion(); });
+      grid.append(span("Ancho de la puerta"), an, span(vertical ? "Desde la esquina de abajo" : "Desde la esquina izquierda"), de);
+      box.appendChild(grid);
+      const nota = document.createElement("p");
+      nota.className = "detalle";
+      nota.textContent = "Quedan " + pu.desde.toFixed(2) + " m hacia una esquina y " + resto.toFixed(2) + " m hacia la otra. El ancho es " + pu.ancho.toFixed(2) + " m.";
+      box.appendChild(nota);
+    }
+
+    function span(texto) { const s = document.createElement("span"); s.textContent = texto; return s; }
+    function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+    function ns(tag, attrs) {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+      return n;
+    }
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("s")) {
+      fetch("/api/sesion/" + params.get("s")).then((r) => r.json()).then((data) => {
+        sesion = data;
+        pintar();
+      });
+    }
+  </script>
+</body>
+</html>
