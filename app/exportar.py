@@ -1,14 +1,60 @@
-"""Pasa una sesión ya respondida a los PDF de planta y elevación."""
+"""Pasa una sesión ya respondida a planta/elevación (PDF + DXF) y archiva el sitio."""
 
 from __future__ import annotations
 
+import json
+import re
+import shutil
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(r"C:\Planos\generador")))
+_RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_RAIZ / "generador"))
 
-from dibujar import Trazo, guardar_pdf
+from dibujar import Trazo, guardar_dxf, guardar_pdf
 from lectura import pendientes
+
+SITIOS = _RAIZ / "sitios"
+
+
+def _clave_archivo(sesion: dict) -> str:
+    raw = (sesion.get("cajetin") or {}).get("clave") or Path(sesion.get("archivo") or "PLANO").stem
+    limpio = re.sub(r"[^\w.\-]+", "-", str(raw).strip(), flags=re.UNICODE).strip("-")
+    return limpio or "PLANO"
+
+
+def archivar_sitio(sesion: dict, carpeta_sesion: Path, salidas: dict) -> Path:
+    """Copia croquis, sesión y exportaciones a sitios/<clave>/ para reeditar después."""
+    clave = _clave_archivo(sesion)
+    destino = SITIOS / clave
+    destino.mkdir(parents=True, exist_ok=True)
+    croquis = carpeta_sesion / "croquis.png"
+    if croquis.is_file():
+        shutil.copy2(croquis, destino / "croquis.png")
+    (destino / "sesion.json").write_text(
+        json.dumps(sesion, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    for nombre in salidas.values():
+        if not nombre:
+            continue
+        origen = carpeta_sesion / nombre
+        if origen.is_file():
+            shutil.copy2(origen, destino / nombre)
+    (destino / "meta.json").write_text(
+        json.dumps(
+            {
+                "clave": clave,
+                "archivo_origen": sesion.get("archivo"),
+                "sesion_id": sesion.get("id"),
+                "salidas": salidas,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return destino
 
 
 def preparar_ubicacion(sesion: dict) -> None:
@@ -29,8 +75,68 @@ def mover_ubicacion(sesion: dict, piezas: list, puerta: dict) -> None:
         pieza["x"] = float(nueva["x"])
         pieza["y"] = float(nueva["y"])
         pieza["ang"] = round(float(nueva.get("ang") or 0) % 360, 2)
+        if "verts" in nueva and nueva["verts"]:
+            pieza["verts"] = [[float(a), float(b)] for a, b in nueva["verts"]]
+            xs = [v[0] for v in pieza["verts"]]
+            ys = [v[1] for v in pieza["verts"]]
+            pieza["w"] = max(xs) - min(xs) if xs else pieza["w"]
+            pieza["h"] = max(ys) - min(ys) if ys else pieza["h"]
+        if "aristas" in nueva and nueva["aristas"]:
+            pieza["aristas"] = [float(a) for a in nueva["aristas"]]
+        if "anclajes" in nueva:
+            pieza["anclajes"] = [[float(a), float(b)] for a, b in (nueva["anclajes"] or [])]
         _encajar(pieza, ancho, fondo)
     sesion["puerta"] = _puerta_valida(puerta, ancho, fondo)
+
+
+def listar_sitios() -> list[dict]:
+    SITIOS.mkdir(exist_ok=True)
+    salida = []
+    for carpeta in sorted(SITIOS.iterdir()):
+        if not carpeta.is_dir():
+            continue
+        meta_p = carpeta / "meta.json"
+        ses_p = carpeta / "sesion.json"
+        if not ses_p.is_file():
+            continue
+        meta = json.loads(meta_p.read_text(encoding="utf-8")) if meta_p.is_file() else {}
+        sesion = json.loads(ses_p.read_text(encoding="utf-8"))
+        caj = sesion.get("cajetin") or {}
+        salida.append({
+            "clave": carpeta.name,
+            "sitio": caj.get("sitio") or meta.get("clave") or carpeta.name,
+            "archivo": sesion.get("archivo") or meta.get("archivo_origen") or "",
+            "salidas": meta.get("salidas") or sesion.get("pdf") or {},
+            "tiene_croquis": (carpeta / "croquis.png").is_file(),
+        })
+    return salida
+
+
+def abrir_sitio(clave: str, sesiones_dir: Path) -> dict:
+    """Restaura un sitio archivado como sesión editable."""
+    origen = SITIOS / clave
+    ses_p = origen / "sesion.json"
+    if not ses_p.is_file():
+        raise FileNotFoundError(clave)
+    sesion = json.loads(ses_p.read_text(encoding="utf-8"))
+    import uuid
+    sesion["id"] = uuid.uuid4().hex[:12]
+    carpeta = sesiones_dir / sesion["id"]
+    carpeta.mkdir(parents=True)
+    croquis = origen / "croquis.png"
+    if croquis.is_file():
+        shutil.copy2(croquis, carpeta / "croquis.png")
+    for nombre in (sesion.get("pdf") or {}).values():
+        if not nombre or not isinstance(nombre, str):
+            continue
+        src = origen / nombre
+        if src.is_file():
+            shutil.copy2(src, carpeta / nombre)
+    (carpeta / "sesion.json").write_text(
+        json.dumps(sesion, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return sesion
 
 
 def exportar(sesion: dict, carpeta: Path) -> dict:
@@ -45,21 +151,34 @@ def exportar(sesion: dict, carpeta: Path) -> dict:
     nota = "Medidas confirmadas antes de exportar."
     caj = _filas(sesion, "PLANTA", "RF-01", "SIN ESC.")
     caj_e = _filas(sesion, "ELEVACION", "RF-02", "ESC:100/75")
-    clave = (sesion["cajetin"].get("clave") or "PLANO").replace(" ", "-")
+    clave = _clave_archivo(sesion)
     ruta_p = carpeta / f"{clave}-PLANTA.pdf"
     ruta_e = carpeta / f"{clave}-ELEVACION.pdf"
+    ruta_dxf_p = carpeta / f"{clave}-PLANTA.dxf"
+    ruta_dxf_e = carpeta / f"{clave}-ELEVACION.dxf"
     titulo_p = "PLANO: DISTRIBUCION DE EQUIPOS EN PLANTA"
     titulo_e = "PLANO: DISTRIBUCION DE EQUIPOS EN ELEVACION"
     guardar_pdf(planta, str(ruta_p), titulo_p, caj, nota)
+    guardar_dxf(planta, str(ruta_dxf_p))
     if modelo["torre_altura"]:
         guardar_pdf(
             elev, str(ruta_e), titulo_e, caj_e,
             "La punta de la torre no se acota. El ancho dibujado es la base.",
             exagerar_x=6,
         )
+        guardar_dxf(elev, str(ruta_dxf_e))
     else:
         ruta_e = None
-    return {"planta": ruta_p.name, "elevacion": ruta_e.name if ruta_e else None}
+        ruta_dxf_e = None
+    salidas = {
+        "planta": ruta_p.name,
+        "elevacion": ruta_e.name if ruta_e else None,
+        "planta_dxf": ruta_dxf_p.name,
+        "elevacion_dxf": ruta_dxf_e.name if ruta_dxf_e else None,
+    }
+    sitio = archivar_sitio(sesion, carpeta, salidas)
+    salidas["sitio"] = sitio.name
+    return salidas
 
 
 def _resp(sesion: dict, duda_id: str) -> dict | None:
@@ -109,12 +228,14 @@ def _modelo(sesion: dict) -> dict:
             "sep_torre": L["sep_torre"],
             "torre_base": L["torre_base"],
             "torre_altura": L["torre_altura"],
+            "tipo_torre": L.get("tipo_torre") or "autosoportada",
             "equipos": [],
+            "torre_equipos": list(sesion.get("torre_equipos") or []),
             "notas": notas,
         }
     ancho = float(_valor(sesion, "ancho"))
     fondo = float(_valor(sesion, "fondo"))
-    torre = (_resp(sesion, "hay_torre") or {}).get("accion") == "si"
+    tipo = _valor(sesion, "tipo_torre") or "autosoportada"
     return {
         "ancho": ancho,
         "fondo": fondo,
@@ -126,9 +247,11 @@ def _modelo(sesion: dict) -> dict:
         "cuarto": None,
         "sep_paredilla": None,
         "sep_torre": None,
-        "torre_base": float(_valor(sesion, "torre_base")) if torre else None,
-        "torre_altura": float(_valor(sesion, "torre_altura")) if torre else None,
+        "torre_base": float(_valor(sesion, "torre_base")),
+        "torre_altura": float(_valor(sesion, "torre_altura")),
+        "tipo_torre": str(tipo),
         "equipos": list(sesion.get("equipos") or []),
+        "torre_equipos": list(sesion.get("torre_equipos") or []),
         "notas": [],
     }
 
@@ -173,8 +296,12 @@ def construir_piezas(sesion: dict) -> tuple[list, dict]:
                 {"dx": 1.37, "dy": 1.46, "w": cw, "h": ch, "nombre": "CWP"},
             ],
         })
-        verts = _triangulo((4.78, 3.78), (8.28, 2.74), (7.23, 6.64), m["torre_base"])
-        piezas.append(_torre_pieza(verts, m["torre_base"]))
+        tipo = m.get("tipo_torre") or "autosoportada"
+        if tipo == "autosoportada":
+            verts = _triangulo((4.78, 3.78), (8.28, 2.74), (7.23, 6.64), m["torre_base"])
+            piezas.append(_torre_pieza(verts, m["torre_base"], tipo=tipo))
+        else:
+            piezas.append(_torre_por_tipo(tipo, m["torre_base"], (4.78, 3.78)))
         ca, cf = m["cuarto"]
         oeste = min(verts, key=lambda p: p[0])
         cx = max(0.15, oeste[0] - m["sep_torre"] - ca)
@@ -188,34 +315,114 @@ def construir_piezas(sesion: dict) -> tuple[list, dict]:
     else:
         y = 0.4
         for i, eq in enumerate(m["equipos"]):
-            w, h = float(eq["ancho"]), float(eq["alto"])
-            if y + h > alto - 0.2:
+            pieza = _equipo_pieza(f"eq{i}", eq)
+            if y + pieza["h"] > alto - 0.2:
                 break
-            piezas.append({
-                "id": f"eq{i}", "nombre": str(eq["nombre"])[:40], "forma": "rect",
-                "x": 0.4, "y": y, "w": w, "h": h, "ang": 0, "hijos": [],
-            })
-            y += h + 0.35
+            pieza["x"], pieza["y"] = 0.4, y
+            piezas.append(pieza)
+            y += pieza["h"] + 0.35
         if m["torre_base"]:
             lado = m["torre_base"]
             origen = (max(0.5, ancho - lado - 0.6), 0.6)
-            verts = _triangulo(origen, (origen[0] + lado, origen[1]), (origen[0] + lado / 2, origen[1] + lado), lado)
-            piezas.append(_torre_pieza(verts, lado))
+            piezas.append(_torre_por_tipo(m.get("tipo_torre") or "autosoportada", lado, origen))
     for pieza in piezas:
         pieza["x"] = _clamp(pieza["x"], 0, max(0, ancho - pieza["w"]))
         pieza["y"] = _clamp(pieza["y"], 0, max(0, alto - pieza["h"]))
     return piezas, _puerta_valida({"lado": "oeste", "desde": 1.2, "ancho": 1.0}, ancho, alto)
 
 
-def _torre_pieza(verts, lado: float) -> dict:
+def _equipo_pieza(id_: str, eq: dict) -> dict:
+    nombre = str(eq.get("nombre") or "EQUIPO")[:40]
+    if eq.get("poligono") and eq.get("aristas"):
+        aristas = [float(a) for a in eq["aristas"]]
+        verts = _poligono_desde_aristas(aristas)
+        xs = [p[0] for p in verts]
+        ys = [p[1] for p in verts]
+        x0, y0 = min(xs), min(ys)
+        local = [[p[0] - x0, p[1] - y0] for p in verts]
+        return {
+            "id": id_, "nombre": nombre, "forma": "poly",
+            "x": 0, "y": 0, "w": max(xs) - x0, "h": max(ys) - y0, "ang": 0,
+            "verts": local, "aristas": aristas, "hijos": [],
+        }
+    w, h = float(eq["ancho"]), float(eq["alto"])
+    return {
+        "id": id_, "nombre": nombre, "forma": "rect",
+        "x": 0, "y": 0, "w": w, "h": h, "ang": 0, "hijos": [],
+    }
+
+
+def _poligono_desde_aristas(aristas: list[float]) -> list[tuple[float, float]]:
+    import math
+    if len(aristas) < 3:
+        raise ValueError("Un polígono necesita al menos 3 aristas.")
+    n = len(aristas)
+    ang = 0.0
+    x = y = 0.0
+    verts = [(x, y)]
+    giro = 2 * math.pi / n
+    for largo in aristas[:-1]:
+        x += largo * math.cos(ang)
+        y += largo * math.sin(ang)
+        verts.append((x, y))
+        ang += giro
+    return verts
+
+
+def _torre_por_tipo(tipo: str, lado: float, origen: tuple[float, float]) -> dict:
+    if tipo == "monopolo":
+        return _monopolo_pieza(origen, lado)
+    verts = _triangulo(
+        origen,
+        (origen[0] + lado, origen[1]),
+        (origen[0] + lado / 2, origen[1] + lado * (3 ** 0.5) / 2),
+        lado,
+    )
+    pieza = _torre_pieza(verts, lado, tipo=tipo)
+    if tipo == "arriostrada":
+        pieza["anclajes"] = _anclajes_locales(pieza["verts"], 2.0)
+    return pieza
+
+
+def _monopolo_pieza(origen: tuple[float, float], diametro: float) -> dict:
+    import math
+    r = diametro / 2
+    cx, cy = origen[0] + r, origen[1] + r
+    verts = []
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        verts.append([r + r * math.cos(a), r + r * math.sin(a)])
+    return {
+        "id": "torre", "nombre": "MONOPOLO", "forma": "monopolo", "lado": diametro,
+        "tipo_torre": "monopolo",
+        "x": origen[0], "y": origen[1], "w": diametro, "h": diametro, "ang": 0,
+        "verts": verts, "hijos": [], "anclajes": [],
+    }
+
+
+def _anclajes_locales(verts: list, dist: float) -> list[list[float]]:
+    import math
+    cx = sum(v[0] for v in verts) / len(verts)
+    cy = sum(v[1] for v in verts) / len(verts)
+    out = []
+    for x, y in verts:
+        dx, dy = x - cx, y - cy
+        largo = (dx * dx + dy * dy) ** 0.5 or 1
+        out.append([x + dx / largo * dist, y + dy / largo * dist])
+    # pasar a coords relativas al bbox de la pieza (verts ya son locales)
+    return out
+
+
+def _torre_pieza(verts, lado: float, tipo: str = "autosoportada") -> dict:
     xs = [p[0] for p in verts]
     ys = [p[1] for p in verts]
     x0, y0 = min(xs), min(ys)
     return {
         "id": "torre", "nombre": "TORRE", "forma": "torre", "lado": lado,
+        "tipo_torre": tipo,
         "x": x0, "y": y0, "w": max(xs) - x0, "h": max(ys) - y0, "ang": 0,
         "verts": [[p[0] - x0, p[1] - y0] for p in verts],
-        "hijos": [],
+        "hijos": [], "anclajes": [],
     }
 
 
@@ -242,7 +449,7 @@ def _local_mundo(pieza: dict, lx: float, ly: float) -> tuple[float, float]:
 
 
 def _contorno(pieza: dict) -> list[tuple[float, float]]:
-    if pieza.get("forma") == "torre":
+    if pieza.get("forma") in ("torre", "poly", "monopolo", "arriostrada") and pieza.get("verts"):
         return [_local_mundo(pieza, x, y) for x, y in pieza["verts"]]
     w, h = pieza["w"], pieza["h"]
     return [_local_mundo(pieza, x, y) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
@@ -413,16 +620,34 @@ def _planta_piezas(m: dict) -> Trazo:
 
 def _dibujar_pieza(t: Trazo, pieza: dict) -> None:
     pts = _contorno(pieza)
-    if pieza["forma"] == "torre":
-        _torre(t, pts)
+    forma = pieza.get("forma")
+    if forma in ("torre", "arriostrada") or (forma == "monopolo"):
+        if forma == "monopolo":
+            t.poly(pts, "rojo", "TORRE", cerrado=True)
+        else:
+            _torre(t, pts)
         t.cota_alineada(pts[0], pts[1], -0.45, f"{pieza.get('lado', pieza['w']):.2f}")
+        for ax, ay in pieza.get("anclajes") or []:
+            mx, my = _local_mundo(pieza, ax, ay)
+            t.poly(
+                [(mx - 0.12, my - 0.12), (mx + 0.12, my - 0.12), (mx + 0.12, my + 0.12), (mx - 0.12, my + 0.12)],
+                "rojo", "TORRE",
+            )
+            # cable al vértice más cercano
+            cercano = min(pts, key=lambda p: (p[0] - mx) ** 2 + (p[1] - my) ** 2)
+            t.linea(cercano[0], cercano[1], mx, my, "rojo", "TORRE")
         return
     t.poly(pts, "azul", "EQUIPO")
     cx = pieza["x"] + pieza["w"] / 2
     cy = pieza["y"] + pieza["h"] / 2
     if not pieza.get("hijos"):
         t.texto(cx, cy, pieza["nombre"], 0.16, "azul", "EQUIPO", centro=True)
-    if len(pts) >= 3:
+    aristas = pieza.get("aristas")
+    if forma == "poly" and aristas and len(pts) >= 3:
+        for i, largo in enumerate(aristas):
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            t.cota_alineada(a, b, -0.35, f"{float(largo):.2f}")
+    elif len(pts) >= 3:
         t.cota_alineada(pts[0], pts[1], -0.4, f"{pieza['w']:.2f}")
         t.cota_alineada(pts[1], pts[2], -0.4, f"{pieza['h']:.2f}")
     for hijo in pieza.get("hijos") or []:
@@ -497,40 +722,88 @@ def _predio_con_puerta(t: Trazo, ancho: float, alto: float, puerta: dict) -> Non
 def _hoja_puerta(t: Trazo, ancho: float, alto: float, puerta: dict) -> None:
     import math
     lado, desde, abertura = puerta["lado"], puerta["desde"], puerta["ancho"]
-    if lado == "oeste":
-        origen, hoja, hacia = (0, desde), (abertura, desde), (0, desde + abertura)
+    if lado in ("oeste", "este"):
         resto = alto - (desde + abertura)
-    elif lado == "este":
-        origen, hoja, hacia = (ancho, desde), (ancho - abertura, desde), (ancho, desde + abertura)
-        resto = alto - (desde + abertura)
-    elif lado == "sur":
-        origen, hoja, hacia = (desde, 0), (desde, abertura), (desde + abertura, 0)
-        resto = ancho - (desde + abertura)
+        p_a, p_b = (0.0, desde) if lado == "oeste" else (ancho, desde), (
+            (0.0, desde + abertura) if lado == "oeste" else (ancho, desde + abertura)
+        )
     else:
-        origen, hoja, hacia = (desde, alto), (desde, alto - abertura), (desde + abertura, alto)
         resto = ancho - (desde + abertura)
-    t.linea(origen[0], origen[1], hoja[0], hoja[1], "rojo", "PREDIO")
-    pasos = 8
+        p_a, p_b = (desde, 0.0) if lado == "sur" else (desde, alto), (
+            (desde + abertura, 0.0) if lado == "sur" else (desde + abertura, alto)
+        )
+
+    if abertura > 1.5:
+        _porton_doble(t, lado, p_a, p_b, abertura)
+        etiqueta = f"PORTON {abertura:.2f}"
+    else:
+        _puerta_una_ala(t, lado, p_a, abertura)
+        etiqueta = f"{abertura:.2f}"
+
+    mx = (p_a[0] + p_b[0]) / 2
+    my = (p_a[1] + p_b[1]) / 2
+    t.texto(mx, my, etiqueta, 0.2, "rojo", "COTA", centro=True)
+    t.texto(p_a[0], p_a[1], f"{desde:.2f}", 0.2, "gris", "COTA")
+    t.texto(p_b[0], p_b[1], f"{resto:.2f}", 0.2, "gris", "COTA")
+
+
+def _arco_cuarto(t: Trazo, cx, cy, r, ang0, ang1, color="rojo", capa="PREDIO", pasos=8):
+    import math
     for i in range(pasos):
-        a0 = math.pi / 2 * i / pasos
-        a1 = math.pi / 2 * (i + 1) / pasos
-        # Cuarto de circunferencia del marco de la puerta hacia el predio.
-        if lado == "oeste":
-            p0 = (origen[0] + abertura * math.sin(a0), origen[1] + abertura * (1 - math.cos(a0)))
-            p1 = (origen[0] + abertura * math.sin(a1), origen[1] + abertura * (1 - math.cos(a1)))
-        elif lado == "este":
-            p0 = (origen[0] - abertura * math.sin(a0), origen[1] + abertura * (1 - math.cos(a0)))
-            p1 = (origen[0] - abertura * math.sin(a1), origen[1] + abertura * (1 - math.cos(a1)))
-        elif lado == "sur":
-            p0 = (origen[0] + abertura * (1 - math.cos(a0)), origen[1] + abertura * math.sin(a0))
-            p1 = (origen[0] + abertura * (1 - math.cos(a1)), origen[1] + abertura * math.sin(a1))
-        else:
-            p0 = (origen[0] + abertura * (1 - math.cos(a0)), origen[1] - abertura * math.sin(a0))
-            p1 = (origen[0] + abertura * (1 - math.cos(a1)), origen[1] - abertura * math.sin(a1))
-        t.linea(p0[0], p0[1], p1[0], p1[1], "rojo", "PREDIO")
-    t.texto((origen[0] + hacia[0]) / 2, (origen[1] + hacia[1]) / 2, f"{abertura:.2f}", 0.22, "rojo", "COTA", centro=True)
-    t.texto(origen[0], origen[1], f"{desde:.2f}", 0.2, "gris", "COTA")
-    t.texto(hacia[0], hacia[1], f"{resto:.2f}", 0.2, "gris", "COTA")
+        a0 = ang0 + (ang1 - ang0) * i / pasos
+        a1 = ang0 + (ang1 - ang0) * (i + 1) / pasos
+        t.linea(
+            cx + r * math.cos(a0), cy + r * math.sin(a0),
+            cx + r * math.cos(a1), cy + r * math.sin(a1),
+            color, capa,
+        )
+
+
+def _puerta_una_ala(t: Trazo, lado: str, origen, abertura: float) -> None:
+    """Puerta de un ala abriendo hacia el interior del predio."""
+    import math
+    ox, oy = origen
+    if lado == "oeste":
+        t.linea(ox, oy, ox + abertura, oy, "rojo", "PREDIO")
+        _arco_cuarto(t, ox, oy, abertura, 0, math.pi / 2)
+    elif lado == "este":
+        t.linea(ox, oy, ox - abertura, oy, "rojo", "PREDIO")
+        _arco_cuarto(t, ox, oy, abertura, math.pi / 2, math.pi)
+    elif lado == "sur":
+        t.linea(ox, oy, ox, oy + abertura, "rojo", "PREDIO")
+        _arco_cuarto(t, ox, oy, abertura, 0, math.pi / 2)
+    else:
+        t.linea(ox, oy, ox, oy - abertura, "rojo", "PREDIO")
+        _arco_cuarto(t, ox, oy, abertura, -math.pi / 2, 0)
+
+
+def _porton_doble(t: Trazo, lado: str, p_a, p_b, abertura: float) -> None:
+    """Portón de dos hojas abriendo hacia afuera del predio."""
+    import math
+    mitad = abertura / 2
+    ax, ay = p_a
+    bx, by = p_b
+    if lado == "oeste":
+        # Bisagras en ambos extremos; hojas abiertas hacia -X (afuera).
+        t.linea(ax, ay, ax - mitad, ay, "rojo", "PREDIO")
+        t.linea(bx, by, bx - mitad, by, "rojo", "PREDIO")
+        _arco_cuarto(t, ax, ay, mitad, math.pi / 2, math.pi)
+        _arco_cuarto(t, bx, by, mitad, math.pi, 3 * math.pi / 2)
+    elif lado == "este":
+        t.linea(ax, ay, ax + mitad, ay, "rojo", "PREDIO")
+        t.linea(bx, by, bx + mitad, by, "rojo", "PREDIO")
+        _arco_cuarto(t, ax, ay, mitad, 0, math.pi / 2)
+        _arco_cuarto(t, bx, by, mitad, -math.pi / 2, 0)
+    elif lado == "sur":
+        t.linea(ax, ay, ax, ay - mitad, "rojo", "PREDIO")
+        t.linea(bx, by, bx, by - mitad, "rojo", "PREDIO")
+        _arco_cuarto(t, ax, ay, mitad, math.pi, 3 * math.pi / 2)
+        _arco_cuarto(t, bx, by, mitad, -math.pi / 2, 0)
+    else:  # norte
+        t.linea(ax, ay, ax, ay + mitad, "rojo", "PREDIO")
+        t.linea(bx, by, bx, by + mitad, "rojo", "PREDIO")
+        _arco_cuarto(t, ax, ay, mitad, math.pi / 2, math.pi)
+        _arco_cuarto(t, bx, by, mitad, 0, math.pi / 2)
 
 
 def _anexos(t: Trazo, m: dict, torre):
@@ -559,21 +832,113 @@ def _elevacion(m: dict) -> Trazo:
         t.texto(0, 0, "Sin torre", 0.4, "negro", "TEXTO")
         return t
     h, base = m["torre_altura"], m["torre_base"]
-    _torre_elev(t, 0, 0, base, h, "PATA B", "PATA A")
-    _torre_elev(t, base + 3.2, 0, base, h, "PATA A", "PATA C")
+    accesorios = list(m.get("torre_equipos") or [])
+    # Dos elevaciones 2D: cara A–B y cara B–C. Cada equipo va a la pata elegida.
+    _torre_elev(t, 0, 0, base, h, "A", "B", accesorios=accesorios)
+    _torre_elev(t, base + 4.5, 0, base, h, "B", "C", accesorios=accesorios)
     return t
 
 
-def _torre_elev(t: Trazo, x, y, base, h, izq, der, paneles=18):
+def _torre_elev(t: Trazo, x, y, base, h, pata_izq, pata_der, paneles=18, accesorios=None):
     for i in range(paneles):
         y0, y1 = y + h * i / paneles, y + h * (i + 1) / paneles
         t.linea(x, y0, x + base, y1, "rojo", "ENTRAMADO")
         t.linea(x + base, y0, x, y1, "rojo", "ENTRAMADO")
     t.rect(x, y, base, h, "negro", "TORRE")
-    t.texto(x, y + h + 0.35, izq, 0.32, "negro", "TEXTO")
-    t.texto(x + base, y + h + 0.35, der, 0.32, "negro", "TEXTO")
+    t.texto(x, y + h + 0.35, f"PATA {pata_izq}", 0.32, "negro", "TEXTO")
+    t.texto(x + base, y + h + 0.35, f"PATA {pata_der}", 0.32, "negro", "TEXTO")
     t.cota_v(y, y + h, x + base + 0.25, x + base + 0.9, f"{h:.2f}")
     t.cota_h(x, x + base, y, y - 0.6, f"{base:.2f}")
+    _dibujar_accesorios_elev(t, x, y, base, h, accesorios or [], pata_izq, pata_der)
+
+
+def _dibujar_accesorios_elev(
+    t: Trazo, x, y, base, h, accesorios: list, pata_izq: str, pata_der: str,
+) -> None:
+    """Coloca cada equipo solo en la pata de esta cara (izq/der)."""
+    izq = pata_izq.upper()
+    der = pata_der.upper()
+    ordenados = sorted(accesorios, key=lambda a: float(a.get("altura") or 0), reverse=True)
+    en_cara = []
+    for acc in ordenados:
+        pata = str(acc.get("pata") or "A").upper().replace("PATA", "").strip()
+        if pata not in (izq, der):
+            continue
+        en_cara.append((acc, pata == der))
+    contador_lado = {False: 0, True: 0}
+    for acc, derecha in en_cara:
+        tipo = (acc.get("tipo") or "rf").lower()
+        alt = float(acc.get("altura") or 0)
+        if alt <= 0 or alt > h + 0.05:
+            continue
+        i = contador_lado[derecha]
+        contador_lado[derecha] = i + 1
+        yy = y + alt
+        if derecha:
+            ancla_x = x + base
+            fuera = 1.0
+            cota_x = x + base + 1.35 + (i % 3) * 0.55
+        else:
+            ancla_x = x
+            fuera = -1.0
+            cota_x = x - 1.35 - (i % 3) * 0.55
+        etiqueta = (acc.get("nombre") or _etiqueta_accesorio(tipo)).upper()
+        pata_txt = str(acc.get("pata") or "").upper().replace("PATA", "").strip() or "?"
+        _figura_accesorio(t, ancla_x, yy, fuera, tipo)
+        t.linea(ancla_x, yy, ancla_x + fuera * 1.15, yy, "azul", "EQUIPO")
+        t.texto(
+            ancla_x + fuera * 1.45, yy + 0.2,
+            f"{etiqueta} ({pata_txt})", 0.2, "azul", "TEXTO", centro=True,
+        )
+        t.cota_v(y, yy, cota_x, cota_x + 0.35 * (-1 if derecha else 1), f"{alt:.2f}")
+
+
+def _etiqueta_accesorio(tipo: str) -> str:
+    if tipo == "mw":
+        return "MW"
+    if tipo == "rf":
+        return "RF"
+    return "SOP. VACIO"
+
+
+def _figura_accesorio(t: Trazo, ancla_x: float, yy: float, fuera: float, tipo: str) -> None:
+    """Símbolo esquemático colgando del costado de la torre."""
+    import math
+    if tipo == "mw":
+        # Plato de microonda (círculo aproximado).
+        cx = ancla_x + fuera * 0.55
+        r = 0.45
+        pasos = 16
+        pts = []
+        for i in range(pasos):
+            a = 2 * math.pi * i / pasos
+            pts.append((cx + r * math.cos(a), yy + r * math.sin(a) * 0.7))
+        t.poly(pts, "azul", "EQUIPO", cerrado=True)
+        t.linea(ancla_x, yy, cx - fuera * r * 0.3, yy, "azul", "EQUIPO")
+    elif tipo == "rf":
+        # Panel sectorial: rectángulo vertical.
+        w, hh = 0.35, 1.1
+        x0 = ancla_x + fuera * 0.15 if fuera > 0 else ancla_x - 0.15 - w
+        t.rect(x0, yy - hh / 2, w, hh, "azul", "EQUIPO")
+        t.linea(ancla_x, yy, x0 + (w if fuera > 0 else 0), yy, "azul", "EQUIPO")
+    else:
+        # Soporte vacío: ménsula en L.
+        reach = 0.7
+        t.linea(ancla_x, yy, ancla_x + fuera * reach, yy, "azul", "EQUIPO")
+        t.linea(
+            ancla_x + fuera * reach, yy,
+            ancla_x + fuera * reach, yy - 0.25,
+            "azul", "EQUIPO",
+        )
+        t.poly(
+            [
+                (ancla_x + fuera * 0.15, yy - 0.08),
+                (ancla_x + fuera * (reach - 0.05), yy - 0.08),
+                (ancla_x + fuera * (reach - 0.05), yy + 0.08),
+                (ancla_x + fuera * 0.15, yy + 0.08),
+            ],
+            "azul", "EQUIPO",
+        )
 
 
 def _torre(t: Trazo, verts):

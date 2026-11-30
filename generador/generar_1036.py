@@ -13,7 +13,7 @@ from pathlib import Path
 from dibujar import Trazo, guardar_dxf, guardar_pdf
 from resolver import cerrar_cadena, escrita, estimar_con_proporcion
 
-SALIDA = Path(r"C:\Planos\salida")
+SALIDA = Path(__file__).resolve().parents[1] / "salida"
 
 CAJETIN_COMUN = [
     ("PROYECTO", "TERCERA RONDA"),

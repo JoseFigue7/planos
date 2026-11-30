@@ -19,6 +19,12 @@ CAJETIN = {
     "clave": "",
 }
 
+TIPOS_TORRE = (
+    ("autosoportada", "Autosoportada (triangular)"),
+    ("monopolo", "Monopolo (poste)"),
+    ("arriostrada", "Arriostrada (triangular + anclajes a 2 m)"),
+)
+
 
 def es_croquis_conocido(nombre: str, ancho_px: int, alto_px: int) -> bool:
     n = (nombre or "").lower()
@@ -52,11 +58,33 @@ def responder(sesion: dict, duda_id: str, accion: str, valor, nota: str) -> None
             "detalle": "Se anota en la lámina. No se dibuja una figura nueva si no dices qué es.",
             "respuesta": None,
         })
-    if duda_id == "hay_torre" and accion == "si":
-        _agregar_si_falta(sesion, _numero("torre_base", "¿Cuántos metros mide la base de la torre?"))
-        _agregar_si_falta(sesion, _numero("torre_altura", "¿Cuántos metros mide la altura de la torre?"))
-    if duda_id == "hay_torre" and accion == "no":
-        sesion["dudas"] = [d for d in sesion["dudas"] if d["id"] not in ("torre_base", "torre_altura")]
+
+
+def responder_lote(sesion: dict, respuestas: list[dict]) -> None:
+    """Aplica varias respuestas de una vez (formulario con Tab + un solo Enviar)."""
+    geometricos = {"ancho", "fondo", "torre_base", "tipo_torre", "hay_torre"}
+    prev = {
+        d["id"]: d.get("respuesta")
+        for d in sesion["dudas"]
+        if d["id"] in geometricos or d["id"] == "torre_altura"
+    }
+    for item in respuestas:
+        responder(
+            sesion,
+            item["id"],
+            item["accion"],
+            item.get("valor"),
+            item.get("nota") or "",
+        )
+    # Si cambió geometría de predio/torre, hay que rearmar piezas al acomodar.
+    for item in respuestas:
+        if item["id"] not in geometricos and item["id"] != "torre_altura":
+            continue
+        antes = prev.get(item["id"])
+        ahora = next(d.get("respuesta") for d in sesion["dudas"] if d["id"] == item["id"])
+        if antes != ahora and item["id"] in geometricos:
+            sesion["piezas"] = []
+            break
 
 
 def _agregar_si_falta(sesion: dict, duda: dict) -> None:
@@ -65,8 +93,37 @@ def _agregar_si_falta(sesion: dict, duda: dict) -> None:
     sesion["dudas"].append(duda)
 
 
-def _numero(id_: str, pregunta: str) -> dict:
-    return {"id": id_, "tipo": "numero", "pregunta": pregunta, "detalle": "", "valor": None, "respuesta": None}
+def _numero(id_: str, pregunta: str, detalle: str = "") -> dict:
+    return {
+        "id": id_,
+        "tipo": "numero",
+        "pregunta": pregunta,
+        "detalle": detalle,
+        "valor": None,
+        "respuesta": None,
+    }
+
+
+def _texto(id_: str, pregunta: str, detalle: str = "") -> dict:
+    return {
+        "id": id_,
+        "tipo": "texto",
+        "pregunta": pregunta,
+        "detalle": detalle,
+        "valor": None,
+        "respuesta": None,
+    }
+
+
+def _opciones(id_: str, pregunta: str, opciones: list[tuple[str, str]], detalle: str = "") -> dict:
+    return {
+        "id": id_,
+        "tipo": "opciones",
+        "pregunta": pregunta,
+        "detalle": detalle,
+        "opciones": [{"id": oid, "label": label} for oid, label in opciones],
+        "respuesta": None,
+    }
 
 
 def _croquis_1036() -> dict:
@@ -86,8 +143,10 @@ def _croquis_1036() -> dict:
             "sep_torre": 1.3,
             "torre_base": 3.96,
             "torre_altura": 50.0,
+            "tipo_torre": "autosoportada",
         },
         "equipos": [],
+        "torre_equipos": [],
         "dudas": [
             {
                 "id": "d190",
@@ -140,29 +199,19 @@ def _croquis_nuevo() -> dict:
         "cajetin": caj,
         "lectura": {},
         "equipos": [],
+        "torre_equipos": [],
         "dudas": [
-            _numero("ancho", "¿Cuánto mide el ancho del predio, en metros?"),
-            _numero("fondo", "¿Cuánto mide el fondo del predio, en metros?"),
-            {
-                "id": "hay_torre",
-                "tipo": "si_no",
-                "pregunta": "¿El croquis trae torre?",
-                "detalle": "Si la hay, se preguntan la base y la altura. La punta no se acota.",
-                "respuesta": None,
-            },
-            {
-                "id": "sitio",
-                "tipo": "texto",
-                "pregunta": "¿Cómo se llama el sitio?",
-                "detalle": "Va en el cajetín.",
-                "respuesta": None,
-            },
-            {
-                "id": "clave",
-                "tipo": "texto",
-                "pregunta": "¿Cuál es la clave del plano? Por ejemplo PA-CH-1036.",
-                "detalle": "",
-                "respuesta": None,
-            },
+            _texto("clave", "Clave / ID del sitio", "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos."),
+            _texto("sitio", "Nombre del sitio", "Va en el cajetín."),
+            _numero("ancho", "Ancho del predio (m)"),
+            _numero("fondo", "Fondo del predio (m)"),
+            _opciones(
+                "tipo_torre",
+                "Tipo de torre",
+                TIPOS_TORRE,
+                "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+            ),
+            _numero("torre_base", "Base de la torre (m)", "Lado en planta (o diámetro aproximado si es monopolo)."),
+            _numero("torre_altura", "Altura de la torre (m)", "La punta no se acota en elevación."),
         ],
     }

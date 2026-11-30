@@ -8,133 +8,55 @@
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
     body { margin: 0; font: 16px/1.45 "Segoe UI", sans-serif; color: #1c1c1c; background: #f4f5f7; }
-    header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd; }
+    header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd; display: flex; align-items: baseline; gap: 12px; }
     header strong { font-size: 18px; }
-    header span { color: #555; margin-left: 8px; }
+    header span { color: #555; }
+    header a { margin-left: auto; color: #1d4e89; }
     main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; padding: 16px; min-height: calc(100vh - 58px); }
+    main.inicio { grid-template-columns: 1fr 1fr; }
     .panel { background: #fff; border: 1px solid #ddd; padding: 16px; }
     img.croquis { width: 100%; height: auto; background: #eee; }
     h1 { font-size: 22px; margin: 0 0 8px; }
     h2 { font-size: 15px; margin: 18px 0 8px; }
     p.ayuda { color: #444; margin-top: 0; }
-    .duda { border: 1px solid #e0b4b4; background: #fff8f8; padding: 12px; margin-bottom: 10px; }
-    .duda.lista { border-color: #cfcfcf; background: #fafafa; }
-    .detalle { color: #555; font-size: 14px; margin: 4px 0 10px; }
+    .campo { border: 1px solid #ddd; background: #fafafa; padding: 10px 12px; margin-bottom: 8px; }
+    .campo label { display: block; font-weight: 600; margin-bottom: 4px; }
+    .campo .detalle { color: #555; font-size: 13px; margin: 0 0 8px; }
+    .campo input, .campo select { font: inherit; padding: 7px 8px; border: 1px solid #aaa; width: 100%; max-width: 420px; }
+    .campo.ok { border-color: #b7c9b0; background: #f5faf3; }
     button, .archivo { font: inherit; }
     button { background: #1d4e89; color: #fff; border: 0; padding: 8px 12px; margin: 0 6px 6px 0; cursor: pointer; }
     button.sec { background: #fff; color: #1c1c1c; border: 1px solid #999; }
     button:disabled { background: #b9b9b9; cursor: not-allowed; }
-    input { font: inherit; padding: 7px 8px; border: 1px solid #aaa; width: 140px; margin-right: 6px; }
-    input.largo { width: 100%; }
+    input.corto { width: 110px; margin-right: 6px; font: inherit; padding: 7px 8px; border: 1px solid #aaa; }
     .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    #inicio { max-width: 640px; }
-    .oculto { display: none; }
     ul { margin: 8px 0; padding-left: 18px; }
     a.pdf { display: inline-block; margin-right: 12px; }
     .aviso { color: #8a1f1f; }
     svg.plano { width: 100%; height: auto; background: #fff; touch-action: none; user-select: none; }
     .metros { display: grid; grid-template-columns: 1fr 90px; gap: 6px 8px; align-items: center; margin: 8px 0 14px; }
-    .metros input { width: 90px; margin: 0; }
-    label.lado { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+    .metros input { width: 90px; margin: 0; font: inherit; padding: 7px 8px; border: 1px solid #aaa; }
+    table.sitios { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.sitios th, table.sitios td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+    .check { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0; }
   </style>
 </head>
 <body>
-  <header><strong>Planos</strong><span>Croquis, preguntas y PDF</span></header>
-  <main id="pantalla">
-    <section class="panel" id="inicio">
-      <h1>Sube el croquis</h1>
-      <p class="ayuda">La foto se muestra aquí. Si una cifra no se entiende, o no está claro si es una medida, la aplicación pregunta. El PDF se hace cuando esas preguntas quedan respondidas.</p>
-      <input id="archivo" class="archivo" type="file" accept="image/*,.pdf">
-      <p><button id="continuar" disabled>Continuar</button></p>
-      <p id="error" class="aviso"></p>
-    </section>
-  </main>
+  <header>
+    <strong>Planos</strong>
+    <span>Sitios, croquis, PDF y DXF</span>
+    <a href="/" id="ir-inicio">Inicio</a>
+  </header>
+  <main id="pantalla" class="inicio"></main>
   <script>
     const $ = (id) => document.getElementById(id);
+    const SNAP_GRAD = 10;
     let sesion = null;
     let archivo = null;
     let vista = "preguntas";
     let seleccion = null;
     let arrastre = null;
-
-    $("archivo").addEventListener("change", () => {
-      archivo = $("archivo").files[0] || null;
-      $("continuar").disabled = !archivo;
-      $("error").textContent = "";
-    });
-
-    $("continuar").addEventListener("click", async () => {
-      $("error").textContent = "Leyendo el archivo…";
-      const datos = new Uint8Array(await archivo.arrayBuffer());
-      let bin = "";
-      for (let i = 0; i < datos.length; i += 0x8000) {
-        bin += String.fromCharCode(...datos.subarray(i, i + 0x8000));
-      }
-      const b64 = btoa(bin);
-      const r = await fetch("/api/subir", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: archivo.name, datos: b64 }),
-      });
-      const data = await r.json();
-      if (!r.ok) { $("error").textContent = data.error || "No se pudo subir."; return; }
-      location.search = "?s=" + data.id;
-    });
-
-    function pregunta(d) {
-      const caja = document.createElement("article");
-      caja.className = "duda" + (d.respuesta ? " lista" : "");
-      const titulo = document.createElement("strong");
-      titulo.textContent = d.pregunta;
-      caja.appendChild(titulo);
-      if (d.detalle) {
-        const det = document.createElement("div");
-        det.className = "detalle";
-        det.textContent = d.detalle;
-        caja.appendChild(det);
-      }
-      if (d.respuesta) {
-        const hecho = document.createElement("div");
-        hecho.textContent = textoRespuesta(d);
-        caja.appendChild(hecho);
-        return caja;
-      }
-      const fila = document.createElement("div");
-      fila.className = "fila";
-      if (d.tipo === "confirmar") {
-        fila.appendChild(boton("Sí, usarla", () => enviar(d.id, "confirmar")));
-        fila.appendChild(boton("No es medida", () => enviar(d.id, "descartar"), true));
-        const num = input("number");
-        num.placeholder = "Otro valor";
-        fila.appendChild(num);
-        fila.appendChild(boton("Usar este", () => enviar(d.id, "valor", num.value)));
-      } else if (d.tipo === "si_no") {
-        fila.appendChild(boton("Sí", () => enviar(d.id, "si")));
-        fila.appendChild(boton("No", () => enviar(d.id, "no"), true));
-      } else if (d.tipo === "numero") {
-        const num = input("number");
-        num.placeholder = "Metros";
-        fila.appendChild(num);
-        fila.appendChild(boton("Responder", () => enviar(d.id, "valor", num.value)));
-      } else {
-        const txt = input("text");
-        txt.className = "largo";
-        txt.placeholder = "Escribe la respuesta";
-        fila.appendChild(txt);
-        fila.appendChild(boton("Responder", () => enviar(d.id, "texto", null, txt.value)));
-      }
-      caja.appendChild(fila);
-      return caja;
-    }
-
-    function textoRespuesta(d) {
-      const r = d.respuesta;
-      if (r.accion === "confirmar") return "Respuesta: sí, se usa " + d.valor + " m.";
-      if (r.accion === "descartar" || r.accion === "no") return "Respuesta: no entra al plano.";
-      if (r.accion === "si") return "Respuesta: sí.";
-      if (r.accion === "valor") return "Respuesta: " + r.valor + " m.";
-      return "Respuesta: " + (r.nota || r.valor || "anotada");
-    }
+    let sitios = [];
 
     function boton(texto, fn, sec) {
       const b = document.createElement("button");
@@ -152,15 +74,399 @@
       return i;
     }
 
-    async function enviar(id, accion, valor, nota) {
-      if ((accion === "valor" || accion === "texto") && (valor === "" || valor == null) && !nota) return;
-      const r = await fetch("/api/sesion/" + sesion.id + "/respuesta", {
+    function span(texto) {
+      const s = document.createElement("span");
+      s.textContent = texto;
+      return s;
+    }
+
+    function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+
+    function ns(tag, attrs) {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+      return n;
+    }
+
+    function normAng(a) {
+      a = a % 360;
+      if (a < 0) a += 360;
+      return Math.round(a * 100) / 100;
+    }
+
+    function snapAng(a) {
+      a = normAng(a);
+      const targets = [0, 90, 180, 270, 360];
+      for (const t of targets) {
+        let d = Math.abs(a - t);
+        if (d > 180) d = 360 - d;
+        if (d <= SNAP_GRAD) return t % 360;
+      }
+      return a;
+    }
+
+    async function cargarSitios() {
+      const r = await fetch("/api/sitios");
+      const data = await r.json();
+      sitios = data.sitios || [];
+    }
+
+    function pintarInicio() {
+      const main = $("pantalla");
+      main.className = "inicio";
+      main.innerHTML = "";
+      const subir = document.createElement("section");
+      subir.className = "panel";
+      subir.innerHTML = "<h1>Nuevo croquis</h1><p class=\"ayuda\">Sube imagen o PDF. Luego llenas clave, nombre, predio y torre con Tab, y un solo Enviar.</p>";
+      const file = document.createElement("input");
+      file.type = "file";
+      file.accept = "image/*,.pdf";
+      file.className = "archivo";
+      const err = document.createElement("p");
+      err.className = "aviso";
+      err.id = "error";
+      const cont = boton("Continuar", async () => {
+        if (!archivo) return;
+        err.textContent = "Leyendo el archivo…";
+        const datos = new Uint8Array(await archivo.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < datos.length; i += 0x8000) bin += String.fromCharCode(...datos.subarray(i, i + 0x8000));
+        const r = await fetch("/api/subir", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre: archivo.name, datos: btoa(bin) }),
+        });
+        const data = await r.json();
+        if (!r.ok) { err.textContent = data.error || "No se pudo subir."; return; }
+        location.search = "?s=" + data.id;
+      });
+      cont.disabled = true;
+      file.addEventListener("change", () => {
+        archivo = file.files[0] || null;
+        cont.disabled = !archivo;
+        err.textContent = "";
+      });
+      subir.append(file, document.createElement("p"), cont, err);
+
+      const dash = document.createElement("section");
+      dash.className = "panel";
+      dash.innerHTML = "<h1>Sitios guardados</h1><p class=\"ayuda\">Abre uno para editar datos, acomodar piezas y recrear PDF/DXF.</p>";
+      if (!sitios.length) {
+        const vacio = document.createElement("p");
+        vacio.className = "ayuda";
+        vacio.textContent = "Aún no hay sitios en la carpeta sitios/.";
+        dash.appendChild(vacio);
+      } else {
+        const tabla = document.createElement("table");
+        tabla.className = "sitios";
+        tabla.innerHTML = "<thead><tr><th>Clave</th><th>Sitio</th><th></th></tr></thead>";
+        const tb = document.createElement("tbody");
+        sitios.forEach((s) => {
+          const tr = document.createElement("tr");
+          const td1 = document.createElement("td"); td1.textContent = s.clave;
+          const td2 = document.createElement("td");
+          td2.textContent = s.sitio || "—";
+          const links = document.createElement("div");
+          const sal = s.salidas || {};
+          [["PDF", sal.planta], ["DXF", sal.planta_dxf]].forEach(([lab, nom]) => {
+            if (!nom) return;
+            const a = document.createElement("a");
+            a.className = "pdf";
+            a.href = "/api/sitios/" + encodeURIComponent(s.clave) + "/file/" + encodeURIComponent(nom);
+            a.textContent = lab;
+            links.appendChild(a);
+          });
+          td2.appendChild(links);
+          const td3 = document.createElement("td");
+          td3.appendChild(boton("Editar", async () => {
+            const r = await fetch("/api/sitios/" + encodeURIComponent(s.clave), { method: "POST" });
+            const data = await r.json();
+            if (!r.ok) { alert(data.error || "No se pudo abrir."); return; }
+            location.search = "?s=" + data.id;
+          }));
+          tr.append(td1, td2, td3);
+          tb.appendChild(tr);
+        });
+        tabla.appendChild(tb);
+        dash.appendChild(tabla);
+      }
+      main.append(subir, dash);
+    }
+
+    function textoRespuesta(d) {
+      const r = d.respuesta;
+      if (!r) return "";
+      if (r.accion === "confirmar") return "Sí, se usa " + d.valor + " m.";
+      if (r.accion === "descartar" || r.accion === "no") return "No entra al plano.";
+      if (r.accion === "si") return "Sí.";
+      if (r.accion === "valor") return String(r.valor);
+      if (r.accion === "texto") return r.nota || String(r.valor || "");
+      return r.nota || String(r.valor || "");
+    }
+
+    function valorCampo(d, el) {
+      if (d.tipo === "confirmar") {
+        const modo = el.querySelector("select").value;
+        if (modo === "confirmar") return { id: d.id, accion: "confirmar", valor: null, nota: "" };
+        if (modo === "descartar") return { id: d.id, accion: "descartar", valor: null, nota: "" };
+        const num = el.querySelector("input[type=number]");
+        return { id: d.id, accion: "valor", valor: Number(num.value), nota: "" };
+      }
+      if (d.tipo === "si_no") {
+        return { id: d.id, accion: el.querySelector("select").value, valor: null, nota: "" };
+      }
+      if (d.tipo === "opciones") {
+        return { id: d.id, accion: "valor", valor: el.querySelector("select").value, nota: "" };
+      }
+      if (d.tipo === "numero") {
+        return { id: d.id, accion: "valor", valor: Number(el.querySelector("input").value), nota: "" };
+      }
+      return { id: d.id, accion: "texto", valor: null, nota: el.querySelector("input").value };
+    }
+
+    function valorActual(d) {
+      const r = d.respuesta;
+      if (!r) return null;
+      if (d.tipo === "texto") return r.nota || r.valor || "";
+      if (d.tipo === "numero" || d.tipo === "opciones") {
+        if (r.accion === "confirmar") return d.valor;
+        return r.valor;
+      }
+      if (d.tipo === "confirmar") {
+        if (r.accion === "valor") return { modo: "otro", valor: r.valor };
+        return { modo: r.accion, valor: null };
+      }
+      if (d.tipo === "si_no") return r.accion;
+      return r.valor;
+    }
+
+    function campoFormulario(d, idx) {
+      const caja = document.createElement("div");
+      caja.className = "campo" + (d.respuesta ? " ok" : "");
+      caja.dataset.duda = d.id;
+      const lab = document.createElement("label");
+      lab.textContent = (idx + 1) + ". " + d.pregunta;
+      caja.appendChild(lab);
+      if (d.detalle) {
+        const det = document.createElement("div");
+        det.className = "detalle";
+        det.textContent = d.detalle;
+        caja.appendChild(det);
+      }
+      const actual = valorActual(d);
+      if (d.tipo === "confirmar") {
+        const sel = document.createElement("select");
+        [["confirmar", "Sí, usar " + d.valor + " m"], ["descartar", "No es medida"], ["otro", "Otro valor…"]].forEach(([v, t]) => {
+          const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o);
+        });
+        const num = input("number");
+        num.placeholder = "Otro valor";
+        num.className = "corto";
+        if (actual && actual.modo === "otro") {
+          sel.value = "otro";
+          num.value = actual.valor;
+          num.style.display = "";
+        } else {
+          sel.value = (actual && actual.modo) || "confirmar";
+          num.style.display = "none";
+        }
+        sel.addEventListener("change", () => { num.style.display = sel.value === "otro" ? "" : "none"; });
+        caja.append(sel, num);
+      } else if (d.tipo === "si_no") {
+        const sel = document.createElement("select");
+        [["si", "Sí"], ["no", "No"]].forEach(([v, t]) => {
+          const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o);
+        });
+        if (actual) sel.value = actual;
+        caja.appendChild(sel);
+      } else if (d.tipo === "opciones") {
+        const sel = document.createElement("select");
+        (d.opciones || []).forEach((op) => {
+          const o = document.createElement("option");
+          o.value = op.id;
+          o.textContent = op.label;
+          sel.appendChild(o);
+        });
+        if (actual != null) sel.value = String(actual);
+        caja.appendChild(sel);
+      } else if (d.tipo === "numero") {
+        const num = input("number");
+        num.placeholder = "Metros";
+        if (actual != null && actual !== "") num.value = actual;
+        caja.appendChild(num);
+      } else {
+        const txt = input("text");
+        txt.placeholder = "Escribe aquí";
+        if (actual != null) txt.value = actual;
+        caja.appendChild(txt);
+      }
+      return caja;
+    }
+
+    async function enviarFormulario() {
+      const respuestas = [];
+      for (const d of sesion.dudas) {
+        const el = document.querySelector('[data-duda="' + d.id + '"]');
+        if (!el || !el.querySelector("input, select")) continue;
+        const item = valorCampo(d, el);
+        if (d.tipo === "numero" && (item.valor === "" || item.valor == null || Number.isNaN(Number(item.valor)))) {
+          alert("Falta: " + d.pregunta);
+          el.querySelector("input")?.focus();
+          return;
+        }
+        if (d.tipo === "texto" && !(item.nota || "").trim()) {
+          alert("Falta: " + d.pregunta);
+          el.querySelector("input")?.focus();
+          return;
+        }
+        if (d.tipo === "confirmar" && el.querySelector("select").value === "otro") {
+          if (!el.querySelector("input").value) {
+            alert("Indica el otro valor para: " + d.pregunta);
+            return;
+          }
+        }
+        respuestas.push(item);
+      }
+      if (!respuestas.length) return;
+      const r = await fetch("/api/sesion/" + sesion.id + "/respuestas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, accion, valor: valor === "" || valor == null ? null : Number(valor) || valor, nota: nota || "" }),
+        body: JSON.stringify({ respuestas }),
       });
-      sesion = await r.json();
+      const data = await r.json();
+      if (!r.ok) { alert(data.error || "No se pudo guardar."); return; }
+      sesion = data;
+      vista = "preguntas";
       pintar();
+    }
+
+    function formularioEquipo() {
+      const box = document.createElement("div");
+      const h = document.createElement("h2");
+      h.textContent = "Equipos en predio";
+      box.appendChild(h);
+      if (sesion.equipos.length) {
+        const ul = document.createElement("ul");
+        sesion.equipos.forEach((e) => {
+          const li = document.createElement("li");
+          if (e.poligono) li.textContent = e.nombre + " (polígono: " + e.aristas.join(", ") + " m)";
+          else li.textContent = e.nombre + " " + e.ancho + " × " + e.alto + " m";
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      const nom = input("text"); nom.placeholder = "Nombre";
+      const an = input("number"); an.placeholder = "Ancho"; an.className = "corto";
+      const al = input("number"); al.placeholder = "Largo"; al.className = "corto";
+      const poly = document.createElement("label");
+      poly.className = "check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      poly.append(chk, document.createTextNode("Polígono irregular"));
+      const aristas = input("text");
+      aristas.placeholder = "Aristas en m, ej. 2.1, 1.4, 2.1, 1.4, 1.8";
+      aristas.style.display = "none";
+      aristas.style.width = "100%";
+      aristas.style.maxWidth = "420px";
+      chk.addEventListener("change", () => {
+        const on = chk.checked;
+        an.style.display = on ? "none" : "";
+        al.style.display = on ? "none" : "";
+        aristas.style.display = on ? "" : "none";
+      });
+      const fila = document.createElement("div");
+      fila.className = "fila";
+      fila.append(nom, an, al, boton("Agregar equipo", async () => {
+        if (!nom.value.trim()) return;
+        const body = { nombre: nom.value, poligono: chk.checked };
+        if (chk.checked) {
+          if (!aristas.value.trim()) return;
+          body.aristas = aristas.value;
+        } else {
+          if (!an.value || !al.value) return;
+          body.ancho = Number(an.value);
+          body.alto = Number(al.value);
+        }
+        const r = await fetch("/api/sesion/" + sesion.id + "/equipo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        sesion = await r.json();
+        pintar();
+      }));
+      box.append(poly, aristas, fila);
+      return box;
+    }
+
+    function formularioTorreEquipos() {
+      const box = document.createElement("div");
+      const h = document.createElement("h2");
+      h.textContent = "En la torre (elevación)";
+      box.appendChild(h);
+      const ayuda = document.createElement("p");
+      ayuda.className = "ayuda";
+      ayuda.textContent = "Elige pata A, B o C. La elevación muestra dos caras 2D: A–B y B–C. MW / RF / soporte vacío salen en la pata y altura indicadas.";
+      box.appendChild(ayuda);
+      const lista = sesion.torre_equipos || [];
+      if (lista.length) {
+        const ul = document.createElement("ul");
+        lista.forEach((e) => {
+          const li = document.createElement("li");
+          li.textContent = e.nombre + " · pata " + (e.pata || "?") + " @ " + Number(e.altura).toFixed(2) + " m";
+          li.appendChild(document.createTextNode(" "));
+          li.appendChild(boton("Quitar", async () => {
+            const r = await fetch("/api/sesion/" + sesion.id + "/torre_equipo/" + encodeURIComponent(e.id), {
+              method: "POST",
+            });
+            sesion = await r.json();
+            pintar();
+          }, true));
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      const tipo = document.createElement("select");
+      [["mw", "MW (microonda)"], ["rf", "RF (sector)"], ["soporte", "Soporte vacío"]].forEach(([v, t]) => {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = t;
+        tipo.appendChild(o);
+      });
+      const pata = document.createElement("select");
+      [["A", "Pata A"], ["B", "Pata B"], ["C", "Pata C"]].forEach(([v, t]) => {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = t;
+        pata.appendChild(o);
+      });
+      const alt = input("number");
+      alt.placeholder = "Altura m";
+      alt.className = "corto";
+      const nom = input("text");
+      nom.placeholder = "Etiqueta (opcional)";
+      nom.className = "corto";
+      const fila = document.createElement("div");
+      fila.className = "fila";
+      fila.append(tipo, pata, alt, nom, boton("Agregar a torre", async () => {
+        if (!alt.value) return;
+        const r = await fetch("/api/sesion/" + sesion.id + "/torre_equipo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tipo: tipo.value,
+            pata: pata.value,
+            altura: Number(alt.value),
+            nombre: nom.value.trim() || undefined,
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok) { alert(data.error || "No se pudo agregar."); return; }
+        sesion = data;
+        pintar();
+      }));
+      box.appendChild(fila);
+      return box;
     }
 
     async function abrirUbicacion() {
@@ -193,9 +499,41 @@
       return [cx + dx * c - dy * s, cy + dx * s + dy * c];
     }
 
+    function mundoALocal(p, mx, my) {
+      const a = -anguloDe(p) * Math.PI / 180;
+      const c = Math.cos(a), s = Math.sin(a);
+      const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+      const dx = mx - cx, dy = my - cy;
+      return [dx * c - dy * s + p.w / 2, dx * s + dy * c + p.h / 2];
+    }
+
+    function vertsLocales(p) {
+      if (p.verts && p.verts.length) return p.verts;
+      return [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]];
+    }
+
     function contorno(p) {
-      const local = p.forma === "torre" ? p.verts : [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]];
-      return local.map(([x, y]) => localAMundo(p, x, y));
+      return vertsLocales(p).map(([x, y]) => localAMundo(p, x, y));
+    }
+
+    function medirAristas(p) {
+      const v = vertsLocales(p);
+      const out = [];
+      for (let i = 0; i < v.length; i++) {
+        const a = v[i], b = v[(i + 1) % v.length];
+        out.push(Math.hypot(b[0] - a[0], b[1] - a[1]));
+      }
+      return out.map((x) => Math.round(x * 1000) / 1000);
+    }
+
+    function normalizarVertsTrasEdicion(p) {
+      const v = vertsLocales(p);
+      const xs = v.map((q) => q[0]), ys = v.map((q) => q[1]);
+      const minx = Math.min(...xs), miny = Math.min(...ys);
+      p.verts = v.map(([x, y]) => [x - minx, y - miny]);
+      p.w = Math.max(...xs) - minx;
+      p.h = Math.max(...ys) - miny;
+      p.aristas = medirAristas(p);
     }
 
     function encajar(p, pred) {
@@ -269,12 +607,6 @@
       return salida;
     }
 
-    function normAng(a) {
-      a = a % 360;
-      if (a < 0) a += 360;
-      return Math.round(a * 100) / 100;
-    }
-
     function puntoMundo(ev, pred, geo) {
       const svg = document.querySelector("svg.plano");
       const pt = svg.createSVGPoint();
@@ -284,62 +616,32 @@
       return [(p.x - geo.pad) / geo.esc, pred.fondo - (p.y - geo.pad) / geo.esc];
     }
 
-    function pintar() {
-      if (vista === "ubicar" && sesion.pendientes === 0) {
-        pintarUbicacion();
-        return;
-      }
-      const main = $("pantalla");
-      main.innerHTML = "";
-      const foto = document.createElement("section");
-      foto.className = "panel";
-      const img = document.createElement("img");
-      img.className = "croquis";
-      img.alt = "Croquis subido";
-      img.src = "/api/imagen/" + sesion.id;
-      foto.appendChild(img);
-      const lado = document.createElement("section");
-      lado.className = "panel";
-      const h = document.createElement("h1");
-      h.textContent = sesion.pendientes ? "Hay " + sesion.pendientes + " pregunta" + (sesion.pendientes === 1 ? "" : "s") : "Ahora acomoda la torre y los equipos";
-      lado.appendChild(h);
-      const ayuda = document.createElement("p");
-      ayuda.className = "ayuda";
-      ayuda.textContent = sesion.pendientes
-        ? (sesion.modo === "croquis"
-          ? "Lo que ya se lee del croquis se dibuja. Estas preguntas son las cifras dudosas."
-          : "Esta foto no trae una lectura hecha. Responde mirando el croquis. Puedes agregar equipos.")
-        : "Antes del PDF vas a ubicar la torre, los equipos y la puerta, con los metros a cada orilla.";
-      lado.appendChild(ayuda);
-      sesion.dudas.forEach((d) => lado.appendChild(pregunta(d)));
-      if (sesion.modo === "preguntas") lado.appendChild(formularioEquipo());
-      if (sesion.modo === "croquis") lado.appendChild(listaLectura());
-      if (sesion.pendientes) {
-        const espera = boton("Faltan preguntas", () => {});
-        espera.disabled = true;
-        lado.appendChild(espera);
-      } else {
-        lado.appendChild(boton("Acomodar torre y equipos", abrirUbicacion));
-      }
-      const links = document.createElement("div");
-      if (sesion.pdf) {
-        const p = document.createElement("p");
-        p.appendChild(enlace("PDF de planta", sesion.pdf.planta));
-        if (sesion.pdf.elevacion) p.appendChild(enlace("PDF de elevación", sesion.pdf.elevacion));
-        links.appendChild(p);
-      }
-      lado.appendChild(links);
-      main.appendChild(foto);
-      main.appendChild(lado);
-    }
-
     function enlace(texto, nombre) {
       const a = document.createElement("a");
       a.className = "pdf";
-      a.href = "/api/pdf/" + sesion.id + "/" + nombre;
+      a.href = "/api/archivo/" + sesion.id + "/" + nombre;
       a.target = "_blank";
+      a.download = nombre;
       a.textContent = texto;
       return a;
+    }
+
+    function bloqueDescargas(archivos) {
+      const box = document.createElement("div");
+      if (!archivos) return box;
+      const p = document.createElement("p");
+      if (archivos.planta) p.appendChild(enlace("PDF planta", archivos.planta));
+      if (archivos.planta_dxf) p.appendChild(enlace("DXF planta", archivos.planta_dxf));
+      if (archivos.elevacion) p.appendChild(enlace("PDF elevación", archivos.elevacion));
+      if (archivos.elevacion_dxf) p.appendChild(enlace("DXF elevación", archivos.elevacion_dxf));
+      box.appendChild(p);
+      if (archivos.sitio) {
+        const nota = document.createElement("p");
+        nota.className = "ayuda";
+        nota.textContent = "Sitio guardado en sitios/" + archivos.sitio;
+        box.appendChild(nota);
+      }
+      return box;
     }
 
     function listaLectura() {
@@ -351,10 +653,10 @@
       const ul = document.createElement("ul");
       [
         "Predio " + L.predio[0] + " × " + L.predio[1] + " m",
-        "Rectángulo de CWP " + L.plinto[0] + " × " + L.plinto[1] + " m, con dos CWP de " + L.cwp[0] + " × " + L.cwp[1] + " m",
+        "Rectángulo de CWP " + L.plinto[0] + " × " + L.plinto[1] + " m",
         "Paredilla " + L.paredilla[0] + " × " + L.paredilla[1] + " m",
         "Cuarto eléctrico " + L.cuarto[0] + " × " + L.cuarto[1] + " m",
-        "Torre, base " + L.torre_base + " m, altura " + L.torre_altura + " m. La punta no se acota.",
+        "Torre " + (L.tipo_torre || "autosoportada") + ", base " + L.torre_base + " m, altura " + L.torre_altura + " m",
       ].forEach((t) => {
         const li = document.createElement("li");
         li.textContent = t;
@@ -364,37 +666,52 @@
       return box;
     }
 
-    function formularioEquipo() {
-      const box = document.createElement("div");
-      const h = document.createElement("h2");
-      h.textContent = "Equipos";
-      box.appendChild(h);
-      if (sesion.equipos.length) {
-        const ul = document.createElement("ul");
-        sesion.equipos.forEach((e) => {
-          const li = document.createElement("li");
-          li.textContent = e.nombre + " " + e.ancho + " × " + e.alto + " m";
-          ul.appendChild(li);
-        });
-        box.appendChild(ul);
+    function pintar() {
+      if (!sesion) {
+        pintarInicio();
+        return;
       }
-      const fila = document.createElement("div");
-      fila.className = "fila";
-      const nom = input("text"); nom.placeholder = "Nombre"; nom.className = "largo";
-      const an = input("number"); an.placeholder = "Ancho";
-      const al = input("number"); al.placeholder = "Alto";
-      fila.append(nom, an, al, boton("Agregar", async () => {
-        if (!nom.value || !an.value || !al.value) return;
-        const r = await fetch("/api/sesion/" + sesion.id + "/equipo", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nombre: nom.value, ancho: Number(an.value), alto: Number(al.value) }),
-        });
-        sesion = await r.json();
-        pintar();
-      }));
-      box.appendChild(fila);
-      return box;
+      if (vista === "ubicar" && sesion.pendientes === 0) {
+        pintarUbicacion();
+        return;
+      }
+      const main = $("pantalla");
+      main.className = "";
+      main.innerHTML = "";
+      const foto = document.createElement("section");
+      foto.className = "panel";
+      const img = document.createElement("img");
+      img.className = "croquis";
+      img.alt = "Croquis";
+      img.src = "/api/imagen/" + sesion.id;
+      foto.appendChild(img);
+      const lado = document.createElement("section");
+      lado.className = "panel";
+      const h = document.createElement("h1");
+      h.textContent = sesion.pendientes
+        ? "Datos del sitio (" + sesion.pendientes + " pendientes)"
+        : "Datos del sitio (editables)";
+      lado.appendChild(h);
+      const ayuda = document.createElement("p");
+      ayuda.className = "ayuda";
+      ayuda.textContent = "Tab para moverte entre campos. Puedes corregir clave, predio, base y altura de torre, etc. Guarda y luego acomoda / exporta.";
+      lado.appendChild(ayuda);
+
+      const form = document.createElement("form");
+      form.id = "form-datos";
+      form.addEventListener("submit", (ev) => { ev.preventDefault(); enviarFormulario(); });
+      sesion.dudas.forEach((d, i) => form.appendChild(campoFormulario(d, i)));
+      form.appendChild(boton(sesion.pendientes ? "Enviar datos" : "Guardar cambios", () => enviarFormulario()));
+      lado.appendChild(form);
+
+      if (sesion.modo === "preguntas") lado.appendChild(formularioEquipo());
+      lado.appendChild(formularioTorreEquipos());
+      if (sesion.modo === "croquis") lado.appendChild(listaLectura());
+      if (!sesion.pendientes) lado.appendChild(boton("Acomodar torre y equipos", abrirUbicacion));
+      lado.appendChild(bloqueDescargas(sesion.pdf));
+      main.append(foto, lado);
+      const primero = form.querySelector("input, select");
+      if (primero && sesion.pendientes) setTimeout(() => primero.focus(), 50);
     }
 
     async function exportarPdf() {
@@ -407,6 +724,7 @@
 
     function pintarUbicacion() {
       const main = $("pantalla");
+      main.className = "";
       main.innerHTML = "";
       const foto = document.createElement("section");
       foto.className = "panel";
@@ -415,30 +733,16 @@
       foto.appendChild(svg);
       const lado = document.createElement("section");
       lado.className = "panel";
-      const h = document.createElement("h1");
-      h.textContent = "Ubica la torre y los equipos";
-      lado.appendChild(h);
-      const ayuda = document.createElement("p");
-      ayuda.className = "ayuda";
-      ayuda.textContent = "Arrastra para mover. El punto azul gira la pieza. La línea punteada sale del lado que más sobresale y se detiene en el siguiente objeto, o en la orilla si no hay nada.";
-      lado.appendChild(ayuda);
-      const lista = document.createElement("div");
-      lista.id = "lista-piezas";
-      lado.appendChild(lista);
-      const medidas = document.createElement("div");
-      medidas.id = "medidas";
-      lado.appendChild(medidas);
-      const puertaBox = document.createElement("div");
-      puertaBox.id = "puerta";
-      lado.appendChild(puertaBox);
-      lado.appendChild(boton("Volver a las preguntas", () => { vista = "preguntas"; pintar(); }, true));
-      const exp = boton("Exportar PDF", exportarPdf);
-      lado.appendChild(exp);
-      const links = document.createElement("div");
-      links.id = "links-pdf";
+      lado.innerHTML = "<h1>Ubica la torre y los equipos</h1><p class=\"ayuda\">Arrastra piezas. El punto azul gira (se acopla a 0/90/180/270 si estás cerca). En polígonos, arrastra los vértices libres; al soltar se miden las aristas reales.</p>";
+      const lista = document.createElement("div"); lista.id = "lista-piezas";
+      const medidas = document.createElement("div"); medidas.id = "medidas";
+      const puertaBox = document.createElement("div"); puertaBox.id = "puerta";
+      lado.append(lista, medidas, puertaBox);
+      lado.appendChild(boton("Volver a los datos", () => { vista = "preguntas"; pintar(); }, true));
+      lado.appendChild(boton("Exportar PDF y DXF", exportarPdf));
+      const links = document.createElement("div"); links.id = "links-pdf";
       lado.appendChild(links);
-      main.appendChild(foto);
-      main.appendChild(lado);
+      main.append(foto, lado);
       svg.addEventListener("pointerdown", empezarArrastre);
       if (!window.__planosArrastre) {
         window.addEventListener("pointermove", moverArrastre);
@@ -449,6 +753,14 @@
     }
 
     function empezarArrastre(ev) {
+      const vert = ev.target.closest("[data-vert]");
+      if (vert) {
+        const id = vert.getAttribute("data-pieza");
+        const idx = Number(vert.getAttribute("data-vert"));
+        seleccion = id;
+        arrastre = { tipo: "vertice", id, idx };
+        return;
+      }
       const nodo = ev.target.closest("[data-id]");
       if (!nodo) return;
       const id = nodo.getAttribute("data-id");
@@ -471,13 +783,21 @@
     function moverArrastre(ev) {
       if (!arrastre) return;
       const pred = predio();
+      if (arrastre.tipo === "vertice") {
+        const p = sesion.piezas.find((x) => x.id === arrastre.id);
+        const [mx, my] = puntoMundo(ev, pred, escala(pred));
+        const local = mundoALocal(p, mx, my);
+        p.verts = vertsLocales(p).map((v, i) => i === arrastre.idx ? local : v.slice());
+        refrescarUbicacion();
+        return;
+      }
       const dx = (ev.clientX - arrastre.cx) / arrastre.esc;
       const dy = -(ev.clientY - arrastre.cy) / arrastre.esc;
       if (arrastre.tipo === "giro") {
         const p = sesion.piezas.find((x) => x.id === arrastre.id);
         const [mx, my] = puntoMundo(ev, pred, escala(pred));
         const ahora = Math.atan2(my - (p.y + p.h / 2), mx - (p.x + p.w / 2)) * 180 / Math.PI;
-        p.ang = normAng(arrastre.ang + (ahora - arrastre.base));
+        p.ang = snapAng(normAng(arrastre.ang + (ahora - arrastre.base)));
         encajar(p, pred);
       } else if (arrastre.tipo === "pieza") {
         const p = sesion.piezas.find((x) => x.id === arrastre.id);
@@ -494,6 +814,16 @@
 
     async function soltarArrastre() {
       if (!arrastre) return;
+      const pred = predio();
+      if (arrastre.tipo === "vertice") {
+        const p = sesion.piezas.find((x) => x.id === arrastre.id);
+        normalizarVertsTrasEdicion(p);
+        encajar(p, pred);
+      } else if (arrastre.tipo === "giro") {
+        const p = sesion.piezas.find((x) => x.id === arrastre.id);
+        p.ang = snapAng(anguloDe(p));
+        encajar(p, pred);
+      }
       arrastre = null;
       await guardarUbicacion();
     }
@@ -505,7 +835,10 @@
         body: JSON.stringify({ piezas: sesion.piezas, puerta: sesion.puerta }),
       });
       const data = await r.json();
-      if (r.ok) sesion.piezas = data.piezas, sesion.puerta = data.puerta;
+      if (r.ok) {
+        sesion.piezas = data.piezas;
+        sesion.puerta = data.puerta;
+      }
       refrescarUbicacion();
     }
 
@@ -527,14 +860,18 @@
       svg.setAttribute("viewBox", "0 0 " + geo.W + " " + geo.H);
       svg.replaceChildren();
       const [x0, y0] = aSvg(0, pred.fondo, pred, geo);
-      const marco = ns("rect", { x: x0, y: y0, width: pred.ancho * geo.esc, height: pred.fondo * geo.esc, fill: "#fff", stroke: "#1d4e89", "stroke-width": 2 });
-      svg.appendChild(marco);
+      svg.appendChild(ns("rect", {
+        x: x0, y: y0, width: pred.ancho * geo.esc, height: pred.fondo * geo.esc,
+        fill: "#fff", stroke: "#1d4e89", "stroke-width": 2,
+      }));
       dibujarPuerta(svg, pred, geo);
       sesion.piezas.forEach((p) => svg.appendChild(dibujoPieza(p, pred, geo)));
       const sel = sesion.piezas.find((p) => p.id === seleccion) || sesion.piezas[0];
       if (sel) {
         dibujarClaros(svg, sel, pred, geo);
         dibujarGiro(svg, sel, pred, geo);
+        if (sel.forma === "poly") dibujarVertices(svg, sel, pred, geo);
+        dibujarAnclajes(svg, sel, pred, geo);
       }
       panelPiezas();
       panelMedidas(sel, pred);
@@ -542,17 +879,19 @@
       const links = document.getElementById("links-pdf");
       if (links) {
         links.innerHTML = "";
-        if (sesion.pdf) {
-          links.appendChild(enlace("PDF de planta", sesion.pdf.planta));
-          if (sesion.pdf.elevacion) links.appendChild(enlace("PDF de elevación", sesion.pdf.elevacion));
-        }
+        links.appendChild(bloqueDescargas(sesion.pdf));
       }
     }
 
     function dibujoPieza(p, pred, geo) {
       const g = ns("g", { "data-id": p.id, cursor: "grab" });
       const pts = contorno(p).map((q) => aSvg(q[0], q[1], pred, geo).join(",")).join(" ");
-      g.appendChild(ns("polygon", { points: pts, fill: p.id === seleccion ? "#d9e6f5" : "#e7eef8", stroke: "#1d4e89", "stroke-width": 2 }));
+      g.appendChild(ns("polygon", {
+        points: pts,
+        fill: p.id === seleccion ? "#d9e6f5" : "#e7eef8",
+        stroke: "#1d4e89",
+        "stroke-width": 2,
+      }));
       (p.hijos || []).forEach((h) => {
         const caja = [[h.dx, h.dy], [h.dx + h.w, h.dy], [h.dx + h.w, h.dy + h.h], [h.dx, h.dy + h.h]];
         const hp = caja.map(([x, y]) => localAMundo(p, x, y)).map((q) => aSvg(q[0], q[1], pred, geo).join(",")).join(" ");
@@ -564,6 +903,25 @@
       g.appendChild(texto);
       g.addEventListener("pointerdown", () => { seleccion = p.id; });
       return g;
+    }
+
+    function dibujarVertices(svg, p, pred, geo) {
+      contorno(p).forEach((q, i) => {
+        const [x, y] = aSvg(q[0], q[1], pred, geo);
+        const c = ns("circle", {
+          cx: x, cy: y, r: 7, fill: "#c0392b", stroke: "#fff", "stroke-width": 2,
+          "data-pieza": p.id, "data-vert": String(i), cursor: "crosshair",
+        });
+        svg.appendChild(c);
+      });
+    }
+
+    function dibujarAnclajes(svg, p, pred, geo) {
+      (p.anclajes || []).forEach((a) => {
+        const [mx, my] = localAMundo(p, a[0], a[1]);
+        const [x, y] = aSvg(mx, my, pred, geo);
+        svg.appendChild(ns("rect", { x: x - 5, y: y - 5, width: 10, height: 10, fill: "#c0392b" }));
+      });
     }
 
     function dibujarGiro(svg, p, pred, geo) {
@@ -582,29 +940,87 @@
       ["izquierda", "derecha", "abajo", "arriba"].forEach((lado) => {
         const m = c[lado];
         if (m.metros < 0.04 || m.destino === "encima") return;
-        lineaCota(svg, m.x1, m.y1, m.x2, m.y2, pred, geo, m.metros);
+        const [a, b] = aSvg(m.x1, m.y1, pred, geo);
+        const [c2, d] = aSvg(m.x2, m.y2, pred, geo);
+        svg.appendChild(ns("line", { x1: a, y1: b, x2: c2, y2: d, stroke: "#666", "stroke-dasharray": "4 3" }));
+        const texto = ns("text", { x: (a + c2) / 2 + 4, y: (b + d) / 2 - 4, "font-size": 12, fill: "#333" });
+        texto.textContent = m.metros.toFixed(2);
+        svg.appendChild(texto);
       });
-    }
-
-    function lineaCota(svg, x1, y1, x2, y2, pred, geo, metros) {
-      const [a, b] = aSvg(x1, y1, pred, geo);
-      const [c, d] = aSvg(x2, y2, pred, geo);
-      svg.appendChild(ns("line", { x1: a, y1: b, x2: c, y2: d, stroke: "#666", "stroke-dasharray": "4 3" }));
-      const texto = ns("text", { x: (a + c) / 2 + 4, y: (b + d) / 2 - 4, "font-size": 12, fill: "#333" });
-      texto.textContent = metros.toFixed(2);
-      svg.appendChild(texto);
     }
 
     function dibujarPuerta(svg, pred, geo) {
       const pu = sesion.puerta;
       const g = ns("g", { "data-id": "puerta", cursor: "grab" });
+      const porton = pu.ancho > 1.5;
+      const mitad = pu.ancho / 2;
+      // Marco de la abertura
       let x, y, w, h;
-      if (pu.lado === "oeste") { x = 0; y = pu.desde; w = 0.35; h = pu.ancho; }
-      else if (pu.lado === "este") { x = pred.ancho - 0.35; y = pu.desde; w = 0.35; h = pu.ancho; }
-      else if (pu.lado === "sur") { x = pu.desde; y = 0; w = pu.ancho; h = 0.35; }
-      else { x = pu.desde; y = pred.fondo - 0.35; w = pu.ancho; h = 0.35; }
+      if (pu.lado === "oeste") { x = 0; y = pu.desde; w = 0.25; h = pu.ancho; }
+      else if (pu.lado === "este") { x = pred.ancho - 0.25; y = pu.desde; w = 0.25; h = pu.ancho; }
+      else if (pu.lado === "sur") { x = pu.desde; y = 0; w = pu.ancho; h = 0.25; }
+      else { x = pu.desde; y = pred.fondo - 0.25; w = pu.ancho; h = 0.25; }
       const [sx, sy] = aSvg(x, y + h, pred, geo);
-      g.appendChild(ns("rect", { x: sx, y: sy, width: Math.max(8, w * geo.esc), height: Math.max(8, h * geo.esc), fill: "#c0392b" }));
+      g.appendChild(ns("rect", {
+        x: sx, y: sy, width: Math.max(6, w * geo.esc), height: Math.max(6, h * geo.esc), fill: "#c0392b",
+      }));
+
+      function hojaLinea(x1, y1, x2, y2) {
+        const [a, b] = aSvg(x1, y1, pred, geo);
+        const [c, d] = aSvg(x2, y2, pred, geo);
+        g.appendChild(ns("line", { x1: a, y1: b, x2: c, y2: d, stroke: "#c0392b", "stroke-width": 2 }));
+      }
+      function arco(cx, cy, r, a0, a1) {
+        const pasos = 10;
+        for (let i = 0; i < pasos; i++) {
+          const t0 = a0 + (a1 - a0) * i / pasos;
+          const t1 = a0 + (a1 - a0) * (i + 1) / pasos;
+          hojaLinea(
+            cx + r * Math.cos(t0), cy + r * Math.sin(t0),
+            cx + r * Math.cos(t1), cy + r * Math.sin(t1)
+          );
+        }
+      }
+
+      if (porton) {
+        // Doble ala abriendo hacia afuera
+        if (pu.lado === "oeste") {
+          hojaLinea(0, pu.desde, -mitad, pu.desde);
+          hojaLinea(0, pu.desde + pu.ancho, -mitad, pu.desde + pu.ancho);
+          arco(0, pu.desde, mitad, Math.PI / 2, Math.PI);
+          arco(0, pu.desde + pu.ancho, mitad, Math.PI, 3 * Math.PI / 2);
+        } else if (pu.lado === "este") {
+          hojaLinea(pred.ancho, pu.desde, pred.ancho + mitad, pu.desde);
+          hojaLinea(pred.ancho, pu.desde + pu.ancho, pred.ancho + mitad, pu.desde + pu.ancho);
+          arco(pred.ancho, pu.desde, mitad, 0, Math.PI / 2);
+          arco(pred.ancho, pu.desde + pu.ancho, mitad, -Math.PI / 2, 0);
+        } else if (pu.lado === "sur") {
+          hojaLinea(pu.desde, 0, pu.desde, -mitad);
+          hojaLinea(pu.desde + pu.ancho, 0, pu.desde + pu.ancho, -mitad);
+          arco(pu.desde, 0, mitad, Math.PI, 3 * Math.PI / 2);
+          arco(pu.desde + pu.ancho, 0, mitad, -Math.PI / 2, 0);
+        } else {
+          hojaLinea(pu.desde, pred.fondo, pu.desde, pred.fondo + mitad);
+          hojaLinea(pu.desde + pu.ancho, pred.fondo, pu.desde + pu.ancho, pred.fondo + mitad);
+          arco(pu.desde, pred.fondo, mitad, Math.PI / 2, Math.PI);
+          arco(pu.desde + pu.ancho, pred.fondo, mitad, 0, Math.PI / 2);
+        }
+      } else {
+        // Una ala hacia adentro
+        if (pu.lado === "oeste") {
+          hojaLinea(0, pu.desde, pu.ancho, pu.desde);
+          arco(0, pu.desde, pu.ancho, 0, Math.PI / 2);
+        } else if (pu.lado === "este") {
+          hojaLinea(pred.ancho, pu.desde, pred.ancho - pu.ancho, pu.desde);
+          arco(pred.ancho, pu.desde, pu.ancho, Math.PI / 2, Math.PI);
+        } else if (pu.lado === "sur") {
+          hojaLinea(pu.desde, 0, pu.desde, pu.ancho);
+          arco(pu.desde, 0, pu.ancho, 0, Math.PI / 2);
+        } else {
+          hojaLinea(pu.desde, pred.fondo, pu.desde, pred.fondo - pu.ancho);
+          arco(pu.desde, pred.fondo, pu.ancho, -Math.PI / 2, 0);
+        }
+      }
       svg.appendChild(g);
     }
 
@@ -613,21 +1029,26 @@
       if (!box) return;
       box.innerHTML = "";
       sesion.piezas.forEach((p) => {
-        const b = boton(p.nombre, () => { seleccion = p.id; refrescarUbicacion(); }, p.id !== seleccion);
-        box.appendChild(b);
+        box.appendChild(boton(p.nombre, () => { seleccion = p.id; refrescarUbicacion(); }, p.id !== seleccion));
       });
     }
 
     function panelMedidas(p, pred) {
       const box = document.getElementById("medidas");
       if (!box || !p) return;
-      const c = claros(p, pred);
       const activo = document.activeElement && box.contains(document.activeElement);
       if (activo) return;
+      const c = claros(p, pred);
       box.innerHTML = "";
       const titulo = document.createElement("h2");
-      titulo.textContent = p.nombre + " — al siguiente objeto o a la orilla";
+      titulo.textContent = p.nombre + " — claros y giro";
       box.appendChild(titulo);
+      if (p.forma === "poly" && p.aristas) {
+        const nota = document.createElement("p");
+        nota.className = "detalle";
+        nota.textContent = "Aristas actuales: " + p.aristas.map((a) => a.toFixed(2)).join(", ") + " m";
+        box.appendChild(nota);
+      }
       const grid = document.createElement("div");
       grid.className = "metros";
       const mover = { izquierda: [1, 0], derecha: [-1, 0], abajo: [0, 1], arriba: [0, -1] };
@@ -649,17 +1070,25 @@
       const labG = document.createElement("span");
       labG.textContent = "Giro (grados)";
       const giro = input("number");
-      giro.min = "0";
-      giro.max = "360";
-      giro.step = "0.1";
+      giro.min = "0"; giro.max = "360"; giro.step = "0.1";
       giro.value = anguloDe(p).toFixed(1);
       giro.addEventListener("change", async () => {
-        p.ang = normAng(Number(giro.value));
+        p.ang = snapAng(normAng(Number(giro.value)));
         encajar(p, pred);
         await guardarUbicacion();
       });
       grid.append(labG, giro);
       box.appendChild(grid);
+      const snaps = document.createElement("div");
+      snaps.className = "fila";
+      [0, 90, 180, 270].forEach((g) => {
+        snaps.appendChild(boton(g + "°", async () => {
+          p.ang = g;
+          encajar(p, pred);
+          await guardarUbicacion();
+        }, true));
+      });
+      box.appendChild(snaps);
     }
 
     function panelPuerta(pred) {
@@ -677,8 +1106,7 @@
       box.appendChild(titulo);
       const lados = document.createElement("div");
       [["oeste", "Izquierda"], ["este", "Derecha"], ["sur", "Abajo"], ["norte", "Arriba"]].forEach(([id, nombre]) => {
-        const b = boton(nombre, async () => { sesion.puerta.lado = id; await guardarUbicacion(); }, id !== pu.lado);
-        lados.appendChild(b);
+        lados.appendChild(boton(nombre, async () => { sesion.puerta.lado = id; await guardarUbicacion(); }, id !== pu.lado));
       });
       box.appendChild(lados);
       const grid = document.createElement("div");
@@ -687,29 +1115,35 @@
       const de = input("number"); de.value = pu.desde.toFixed(2);
       an.addEventListener("change", async () => { sesion.puerta.ancho = Number(an.value); await guardarUbicacion(); });
       de.addEventListener("change", async () => { sesion.puerta.desde = Number(de.value); await guardarUbicacion(); });
-      grid.append(span("Ancho de la puerta"), an, span(vertical ? "Desde la esquina de abajo" : "Desde la esquina izquierda"), de);
+      grid.append(span("Ancho de la puerta / portón"), an, span(vertical ? "Desde la esquina de abajo" : "Desde la esquina izquierda"), de);
       box.appendChild(grid);
       const nota = document.createElement("p");
       nota.className = "detalle";
-      nota.textContent = "Quedan " + pu.desde.toFixed(2) + " m hacia una esquina y " + resto.toFixed(2) + " m hacia la otra. El ancho es " + pu.ancho.toFixed(2) + " m.";
+      nota.textContent = (pu.ancho > 1.5
+        ? "Portón de doble ala hacia afuera (≥ 1.5 m). "
+        : "Puerta de un ala. Si supera 1.5 m se dibuja como portón. ")
+        + "Quedan " + pu.desde.toFixed(2) + " m y " + resto.toFixed(2) + " m a cada lado.";
       box.appendChild(nota);
     }
 
-    function span(texto) { const s = document.createElement("span"); s.textContent = texto; return s; }
-    function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
-    function ns(tag, attrs) {
-      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
-      return n;
+    async function boot() {
+      const params = new URLSearchParams(location.search);
+      if (params.get("s")) {
+        const r = await fetch("/api/sesion/" + params.get("s"));
+        if (!r.ok) {
+          await cargarSitios();
+          pintarInicio();
+          return;
+        }
+        sesion = await r.json();
+        pintar();
+        return;
+      }
+      await cargarSitios();
+      pintarInicio();
     }
 
-    const params = new URLSearchParams(location.search);
-    if (params.get("s")) {
-      fetch("/api/sesion/" + params.get("s")).then((r) => r.json()).then((data) => {
-        sesion = data;
-        pintar();
-      });
-    }
+    boot();
   </script>
 </body>
 </html>
