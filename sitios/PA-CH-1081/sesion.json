@@ -171,7 +171,7 @@
       "valor": null,
       "respuesta": {
         "accion": "valor",
-        "valor": 22,
+        "valor": 30,
         "nota": ""
       }
     },
@@ -225,15 +225,15 @@
       }
     }
   ],
-  "id": "fe85ddf5b0f2",
+  "id": "e97704601b2f",
   "archivo": "WhatsApp Image 2026-11-24 at 7.14.34 AM.jpeg",
   "piezas": [
     {
       "id": "eq0",
       "nombre": "Shelter",
       "forma": "rect",
-      "x": 0.4,
-      "y": 0.4,
+      "x": 1.965,
+      "y": 9.958,
       "w": 8.8,
       "h": 6.9,
       "ang": 0.0,
@@ -243,8 +243,8 @@
       "id": "eq1",
       "nombre": "Planta Eléctrica",
       "forma": "rect",
-      "x": 0.4,
-      "y": 7.65,
+      "x": 2.7,
+      "y": 4.608,
       "w": 5.7,
       "h": 4.2,
       "ang": 0.0,
@@ -254,8 +254,8 @@
       "id": "eq2",
       "nombre": "CWP",
       "forma": "rect",
-      "x": 0.4,
-      "y": 12.2,
+      "x": 1.274,
+      "y": 22.691,
       "w": 2.8,
       "h": 1.8,
       "ang": 0.0,
@@ -265,8 +265,8 @@
       "id": "eq3",
       "nombre": "CASETA VACIA",
       "forma": "rect",
-      "x": 0.4,
-      "y": 14.35,
+      "x": 8.36,
+      "y": 18.903,
       "w": 1.53,
       "h": 1.53,
       "ang": 0.0,
@@ -276,19 +276,19 @@
       "id": "eq4",
       "nombre": "TIGO",
       "forma": "rect",
-      "x": 0.4,
-      "y": 16.23,
+      "x": 7.854,
+      "y": 22.718,
       "w": 2.5,
       "h": 1.0,
-      "ang": 0.0,
+      "ang": 60.55,
       "hijos": []
     },
     {
       "id": "eq5",
       "nombre": "VACIO",
       "forma": "rect",
-      "x": 0.4,
-      "y": 17.58,
+      "x": 1.458,
+      "y": 18.685,
       "w": 3.2,
       "h": 2.8,
       "ang": 0.0,
@@ -300,8 +300,8 @@
       "forma": "torre",
       "lado": 7.8,
       "tipo_torre": "autosoportada",
-      "x": 3.431,
-      "y": 13.355,
+      "x": 2.4,
+      "y": 20.845,
       "w": 7.800000000000001,
       "h": 6.754998149518621,
       "ang": 180.0,
@@ -325,8 +325,8 @@
   ],
   "rf_punta_listo": true,
   "puerta": {
-    "lado": "oeste",
-    "desde": 1.2,
-    "ancho": 1.0
+    "lado": "sur",
+    "desde": 0.0,
+    "ancho": 1.2
   }
 }

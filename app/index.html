@@ -4,50 +4,63 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Planos</title>
+  <link rel="stylesheet" href="/vendor/fonts.css">
+  <script src="/vendor/tailwind.cdn.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', "Segoe UI", "sans-serif"],
+            mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
+          },
+        },
+      },
+    };
+  </script>
   <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 16px/1.45 "Segoe UI", sans-serif; color: #1c1c1c; background: #f4f5f7; }
-    header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd; display: flex; align-items: baseline; gap: 12px; }
-    header strong { font-size: 18px; }
-    header span { color: #555; }
-    header a { margin-left: auto; color: #1d4e89; }
-    main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; padding: 16px; min-height: calc(100vh - 58px); }
-    main.inicio { grid-template-columns: 1fr 1fr; }
-    .panel { background: #fff; border: 1px solid #ddd; padding: 16px; }
-    img.croquis { width: 100%; height: auto; background: #eee; }
-    h1 { font-size: 22px; margin: 0 0 8px; }
-    h2 { font-size: 15px; margin: 18px 0 8px; }
-    p.ayuda { color: #444; margin-top: 0; }
-    .campo { border: 1px solid #ddd; background: #fafafa; padding: 10px 12px; margin-bottom: 8px; }
-    .campo label { display: block; font-weight: 600; margin-bottom: 4px; }
-    .campo .detalle { color: #555; font-size: 13px; margin: 0 0 8px; }
-    .campo input, .campo select { font: inherit; padding: 7px 8px; border: 1px solid #aaa; width: 100%; max-width: 420px; }
-    .campo.ok { border-color: #b7c9b0; background: #f5faf3; }
-    button, .archivo { font: inherit; }
-    button { background: #1d4e89; color: #fff; border: 0; padding: 8px 12px; margin: 0 6px 6px 0; cursor: pointer; }
-    button.sec { background: #fff; color: #1c1c1c; border: 1px solid #999; }
-    button:disabled { background: #b9b9b9; cursor: not-allowed; }
-    input.corto { width: 110px; margin-right: 6px; font: inherit; padding: 7px 8px; border: 1px solid #aaa; }
-    .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    ul { margin: 8px 0; padding-left: 18px; }
-    a.pdf { display: inline-block; margin-right: 12px; }
-    .aviso { color: #8a1f1f; }
-    svg.plano { width: 100%; height: auto; background: #fff; touch-action: none; user-select: none; }
-    .metros { display: grid; grid-template-columns: 1fr 90px; gap: 6px 8px; align-items: center; margin: 8px 0 14px; }
-    .metros input { width: 90px; margin: 0; font: inherit; padding: 7px 8px; border: 1px solid #aaa; }
-    table.sitios { width: 100%; border-collapse: collapse; font-size: 14px; }
-    table.sitios th, table.sitios td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-    .check { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0; }
+    html { color-scheme: light; }
+    body { margin: 0; background: #f5f5f4; color: #1c1917; font-family: "IBM Plex Sans", "Segoe UI", sans-serif; }
+    svg.plano {
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      user-select: none;
+      background-color: #fafaf9;
+      background-image: radial-gradient(#d6d3d1 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    #toast { animation: planos-toast .18s ease-out; }
+    @keyframes planos-toast { from { transform: translateY(8px); opacity: 0; } }
   </style>
 </head>
-<body>
-  <header>
-    <strong>Planos</strong>
-    <span>Sitios, croquis, PDF y DXF</span>
-    <a href="/" id="ir-inicio">Inicio</a>
+<body class="min-h-screen bg-stone-100 font-sans text-stone-900 antialiased">
+  <header class="sticky top-0 z-20 border-b border-stone-200/80 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex w-full max-w-7xl items-center gap-4 px-4 py-3 lg:px-6">
+      <a href="/" class="flex min-w-0 items-center gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white shadow-sm">
+          <i data-lucide="radio-tower" class="h-5 w-5"></i>
+        </span>
+        <span class="min-w-0 leading-tight">
+          <span class="block truncate text-[15px] font-semibold tracking-tight">Planos</span>
+          <span id="marca-contexto" class="block truncate text-xs text-stone-500">Sitios, croquis, PDF y DXF</span>
+        </span>
+      </a>
+      <nav id="pasos" class="hidden" aria-label="Pasos">
+        <span data-paso="datos">Datos</span>
+        <span class="px-1 text-stone-300" aria-hidden="true">·</span>
+        <span data-paso="ubicar">Ubicar</span>
+        <span class="px-1 text-stone-300" aria-hidden="true">·</span>
+        <span data-paso="exportar">Exportar</span>
+      </nav>
+      <a id="ir-inicio" href="/" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 shadow-sm transition hover:border-stone-300 hover:bg-stone-50 md:ml-0">
+        <i data-lucide="house" class="h-4 w-4"></i>
+        Inicio
+      </a>
+    </div>
   </header>
-  <main id="pantalla" class="inicio"></main>
+  <main id="pantalla"></main>
+  <script src="/vendor/lucide.min.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const SNAP_GRAD = 10;
@@ -58,20 +71,100 @@
     let arrastre = null;
     let sitios = [];
 
-    function boton(texto, fn, sec) {
+    function boton(texto, fn, sec, ic) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = texto;
-      if (sec) b.className = "sec";
+      const base = "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm shadow-sm transition disabled:cursor-not-allowed disabled:opacity-40";
+      if (sec === "peligro") {
+        b.className = base + " border border-rose-200 bg-rose-50 font-medium text-rose-800 hover:bg-rose-100";
+      } else if (sec) {
+        b.className = base + " border border-stone-300 bg-white font-medium text-stone-800 hover:border-stone-400 hover:bg-stone-50";
+      } else {
+        b.className = base + " bg-stone-900 font-semibold text-white hover:bg-stone-700";
+      }
+      if (ic) b.appendChild(icono(ic, "h-4 w-4"));
+      b.appendChild(document.createTextNode(texto));
       b.addEventListener("click", fn);
       return b;
     }
 
-    function input(tipo) {
+    function control(el, modo) {
+      const ancho = modo === "corto" ? "w-28" : modo === "celda" ? "w-full" : modo === "auto" ? "w-auto max-w-full" : "w-full max-w-md";
+      el.className = ancho + " rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/15";
+      return el;
+    }
+
+    function input(tipo, modo) {
       const i = document.createElement("input");
       i.type = tipo;
       if (tipo === "number") { i.step = "0.01"; i.min = "0"; }
+      return control(i, modo);
+    }
+
+    function icono(nombre, clase) {
+      const i = document.createElement("i");
+      i.setAttribute("data-lucide", nombre);
+      i.className = clase || "h-4 w-4";
       return i;
+    }
+
+    function iconos() {
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function aviso(texto) {
+      let t = document.getElementById("toast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "toast";
+        t.setAttribute("role", "status");
+        document.body.appendChild(t);
+      }
+      t.textContent = texto;
+      t.className = "fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-medium text-rose-800 shadow-lg";
+      clearTimeout(aviso._tm);
+      aviso._tm = setTimeout(() => t.remove(), 4800);
+    }
+
+    function marcarPasos(activo) {
+      const ctx = document.getElementById("marca-contexto");
+      if (ctx) ctx.textContent = sesion ? (sesion.archivo || "Sesión en curso") : "Sitios, croquis, PDF y DXF";
+      const nav = document.getElementById("pasos");
+      if (!nav) return;
+      if (!sesion) {
+        nav.className = "hidden";
+        return;
+      }
+      nav.className = "ml-auto hidden items-center gap-1 md:flex";
+      const orden = ["datos", "ubicar", "exportar"];
+      const idx = orden.indexOf(activo);
+      const exportado = !!(sesion.pdf && (sesion.pdf.planta || sesion.pdf.elevacion));
+      nav.querySelectorAll("[data-paso]").forEach((el) => {
+        const i = orden.indexOf(el.dataset.paso);
+        const on = el.dataset.paso === activo;
+        const hecho = (i >= 0 && i < idx) || (el.dataset.paso === "exportar" && exportado && !on);
+        el.className = on
+          ? "rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white"
+          : hecho
+            ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800"
+            : "rounded-full px-3 py-1 text-xs font-medium text-stone-400";
+      });
+    }
+
+    function clasePanel() {
+      return "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6";
+    }
+
+    function claseTitulo() {
+      return "text-2xl font-semibold tracking-tight text-stone-900";
+    }
+
+    function claseAyuda() {
+      return "mt-1 text-sm leading-relaxed text-stone-500";
+    }
+
+    function claseH2() {
+      return "mb-3 mt-8 flex items-center gap-2 border-t border-stone-200 pt-5 text-xs font-semibold uppercase tracking-widest text-stone-500";
     }
 
     function span(texto) {
@@ -86,6 +179,91 @@
       const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
       Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
       return n;
+    }
+
+    function srcCroquis() {
+      return "/api/imagen/" + sesion.id + (sesion._foto ? "?v=" + sesion._foto : "");
+    }
+
+    function bloqueFoto(compacto) {
+      const box = document.createElement("div");
+      box.className = "space-y-3";
+      const marco = document.createElement("div");
+      marco.className = compacto
+        ? "overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
+        : "overflow-hidden rounded-xl border border-stone-200 bg-stone-50";
+      const img = document.createElement("img");
+      img.className = compacto
+        ? "croquis mx-auto max-h-52 w-full object-contain"
+        : "croquis mx-auto max-h-screen w-full object-contain";
+      img.alt = "Foto del plano cargado";
+      img.src = srcCroquis();
+      marco.appendChild(img);
+      const fila = document.createElement("div");
+      fila.className = "flex items-center justify-between gap-3";
+      const nota = document.createElement("p");
+      nota.className = "text-xs leading-relaxed text-stone-500";
+      nota.textContent = "Foto cargada. Cambiarla conserva los datos del sitio.";
+      const label = document.createElement("label");
+      label.className = "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 shadow-sm transition hover:bg-stone-50";
+      label.append(icono("image", "h-4 w-4"), document.createTextNode("Cambiar foto"));
+      const file = document.createElement("input");
+      file.type = "file";
+      file.accept = "image/*,.pdf";
+      file.className = "sr-only";
+      file.addEventListener("change", () => { if (file.files[0]) cambiarFoto(file.files[0]); });
+      label.appendChild(file);
+      fila.append(nota, label);
+      box.append(marco, fila);
+      return box;
+    }
+
+    async function cambiarFoto(file) {
+      const datos = new Uint8Array(await file.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < datos.length; i += 0x8000) bin += String.fromCharCode(...datos.subarray(i, i + 0x8000));
+      const r = await fetch("/api/sesion/" + sesion.id + "/croquis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: file.name, datos: btoa(bin) }),
+      });
+      const data = await r.json();
+      if (!r.ok) { aviso(data.error || "No se pudo cambiar la foto."); return; }
+      data._foto = Date.now();
+      sesion = data;
+      pintar();
+    }
+
+    function letraQueEntra(nombre, poly) {
+      if (!nombre || poly.length < 3) return 8;
+      const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+      const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+      let lo = 5, hi = 15, mejor = 5;
+      for (let k = 0; k < 8; k++) {
+        const mid = (lo + hi) / 2;
+        const ancho = nombre.length * mid * 0.58;
+        const alto = mid * 1.1;
+        const esq = [
+          [cx - ancho / 2, cy - alto / 2],
+          [cx + ancho / 2, cy - alto / 2],
+          [cx + ancho / 2, cy + alto / 2],
+          [cx - ancho / 2, cy + alto / 2],
+        ];
+        if (esq.every(([x, y]) => dentro(x, y, poly))) { mejor = mid; lo = mid; }
+        else hi = mid;
+      }
+      return mejor;
+    }
+
+    function rotulo(nombre, poly) {
+      const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+      const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+      const texto = ns("text", {
+        x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "middle",
+        "font-size": letraQueEntra(nombre, poly), fill: "#1c1917", "font-family": "IBM Plex Sans, Segoe UI, sans-serif",
+      });
+      texto.textContent = nombre || "";
+      return texto;
     }
 
     function normAng(a) {
@@ -111,23 +289,51 @@
       sitios = data.sitios || [];
     }
 
+    function ceja(texto) {
+      const p = document.createElement("p");
+      p.className = "mb-1 text-xs font-semibold uppercase tracking-widest text-amber-700";
+      p.textContent = texto;
+      return p;
+    }
+
     function pintarInicio() {
+      window.scrollTo(0, 0);
+      marcarPasos(null);
       const main = $("pantalla");
-      main.className = "inicio";
+      main.className = "mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-5 px-4 py-5 lg:grid-cols-2 lg:px-6";
       main.innerHTML = "";
       const subir = document.createElement("section");
-      subir.className = "panel";
-      subir.innerHTML = "<h1>Nuevo croquis</h1><p class=\"ayuda\">Sube imagen o PDF. Luego llenas clave, nombre, predio y torre con Tab, y un solo Enviar.</p>";
+      subir.className = clasePanel();
+      const h = document.createElement("h1");
+      h.className = claseTitulo();
+      h.textContent = "Nuevo croquis";
+      const ayuda = document.createElement("p");
+      ayuda.className = claseAyuda();
+      ayuda.textContent = "Sube imagen o PDF. Luego llenas clave, nombre, predio y torre con Tab, y un solo Enviar.";
+      const zona = document.createElement("label");
+      zona.className = "mt-5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-6 py-10 text-center transition hover:border-stone-400 hover:bg-white";
+      zona.appendChild(icono("upload", "mb-3 h-8 w-8 text-stone-400"));
+      const z1 = document.createElement("span");
+      z1.className = "text-sm font-semibold text-stone-800";
+      z1.textContent = "Suelta el croquis o haz clic para elegirlo";
+      const z2 = document.createElement("span");
+      z2.className = "mt-1 text-xs text-stone-500";
+      z2.textContent = "Imagen o PDF";
       const file = document.createElement("input");
       file.type = "file";
       file.accept = "image/*,.pdf";
-      file.className = "archivo";
+      file.className = "sr-only";
+      zona.append(z1, z2, file);
+      const nombre = document.createElement("p");
+      nombre.className = "mt-3 hidden truncate text-center font-mono text-xs text-stone-600";
       const err = document.createElement("p");
-      err.className = "aviso";
+      err.className = "mt-3 text-sm font-medium text-rose-700";
       err.id = "error";
       const cont = boton("Continuar", async () => {
         if (!archivo) return;
+        cont.disabled = true;
         err.textContent = "Leyendo el archivo…";
+        err.className = "mt-3 text-sm font-medium text-stone-500";
         const datos = new Uint8Array(await archivo.arrayBuffer());
         let bin = "";
         for (let i = 0; i < datos.length; i += 0x8000) bin += String.fromCharCode(...datos.subarray(i, i + 0x8000));
@@ -137,60 +343,111 @@
           body: JSON.stringify({ nombre: archivo.name, datos: btoa(bin) }),
         });
         const data = await r.json();
-        if (!r.ok) { err.textContent = data.error || "No se pudo subir."; return; }
+        if (!r.ok) {
+          cont.disabled = false;
+          err.className = "mt-3 text-sm font-medium text-rose-700";
+          err.textContent = data.error || "No se pudo subir.";
+          return;
+        }
         location.search = "?s=" + data.id;
-      });
+      }, false, "arrow-right");
+      cont.classList.add("mt-4", "w-full");
       cont.disabled = true;
-      file.addEventListener("change", () => {
-        archivo = file.files[0] || null;
+      function elegir(f) {
+        archivo = f || null;
         cont.disabled = !archivo;
         err.textContent = "";
+        if (archivo) {
+          nombre.textContent = archivo.name;
+          nombre.classList.remove("hidden");
+          zona.classList.add("border-stone-900", "bg-white");
+        } else {
+          nombre.textContent = "";
+          nombre.classList.add("hidden");
+          zona.classList.remove("border-stone-900", "bg-white");
+        }
+      }
+      file.addEventListener("change", () => elegir(file.files[0]));
+      ["dragenter", "dragover"].forEach((ev) => zona.addEventListener(ev, (e) => {
+        e.preventDefault();
+        zona.classList.add("border-stone-900", "bg-white", "ring-2", "ring-stone-900/10");
+      }));
+      ["dragleave", "drop"].forEach((ev) => zona.addEventListener(ev, (e) => {
+        e.preventDefault();
+        zona.classList.remove("ring-2", "ring-stone-900/10");
+        if (!archivo) zona.classList.remove("border-stone-900", "bg-white");
+      }));
+      zona.addEventListener("drop", (e) => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) elegir(f);
       });
-      subir.append(file, document.createElement("p"), cont, err);
+      subir.append(ceja("Empezar"), h, ayuda, zona, nombre, cont, err);
 
       const dash = document.createElement("section");
-      dash.className = "panel";
-      dash.innerHTML = "<h1>Sitios guardados</h1><p class=\"ayuda\">Abre uno para editar datos, acomodar piezas y recrear PDF/DXF.</p>";
+      dash.className = clasePanel();
+      const h2 = document.createElement("h1");
+      h2.className = claseTitulo();
+      h2.textContent = "Sitios guardados";
+      const ayuda2 = document.createElement("p");
+      ayuda2.className = claseAyuda();
+      ayuda2.textContent = "Abre uno para editar datos, acomodar piezas y recrear PDF y DXF.";
+      const cabeza = document.createElement("div");
+      cabeza.className = "mb-4 flex items-start justify-between gap-3";
+      const titulos = document.createElement("div");
+      titulos.append(ceja("Archivo"), h2, ayuda2);
+      const cuenta = document.createElement("span");
+      cuenta.className = "rounded-full bg-stone-100 px-2.5 py-1 font-mono text-xs text-stone-600";
+      cuenta.textContent = String(sitios.length);
+      cabeza.append(titulos, cuenta);
+      dash.appendChild(cabeza);
       if (!sitios.length) {
-        const vacio = document.createElement("p");
-        vacio.className = "ayuda";
-        vacio.textContent = "Aún no hay sitios en la carpeta sitios/.";
+        const vacio = document.createElement("div");
+        vacio.className = "rounded-xl border border-dashed border-stone-300 px-4 py-10 text-center";
+        const t = document.createElement("p");
+        t.className = "text-sm text-stone-500";
+        t.textContent = "Aún no hay sitios en la carpeta sitios/.";
+        vacio.append(icono("folder-open", "mx-auto mb-2 h-8 w-8 text-stone-400"), t);
         dash.appendChild(vacio);
       } else {
-        const tabla = document.createElement("table");
-        tabla.className = "sitios";
-        tabla.innerHTML = "<thead><tr><th>Clave</th><th>Sitio</th><th></th></tr></thead>";
-        const tb = document.createElement("tbody");
+        const lista = document.createElement("div");
+        lista.className = "max-h-96 space-y-2 overflow-auto pr-1";
         sitios.forEach((s) => {
-          const tr = document.createElement("tr");
-          const td1 = document.createElement("td"); td1.textContent = s.clave;
-          const td2 = document.createElement("td");
-          td2.textContent = s.sitio || "—";
+          const card = document.createElement("article");
+          card.className = "flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-3";
+          const info = document.createElement("div");
+          info.className = "min-w-0";
+          const clave = document.createElement("span");
+          clave.className = "inline-block rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-xs font-medium text-amber-800";
+          clave.textContent = s.clave;
+          const sitio = document.createElement("p");
+          sitio.className = "mt-1 truncate text-sm font-medium text-stone-800";
+          sitio.textContent = s.sitio || "Sin nombre";
           const links = document.createElement("div");
+          links.className = "mt-2 flex flex-wrap gap-1.5";
           const sal = s.salidas || {};
           [["PDF", sal.planta], ["DXF", sal.planta_dxf]].forEach(([lab, nom]) => {
             if (!nom) return;
             const a = document.createElement("a");
-            a.className = "pdf";
+            a.className = "rounded-full border border-stone-200 bg-white px-2 py-0.5 text-xs font-semibold text-stone-600 hover:border-stone-400";
             a.href = "/api/sitios/" + encodeURIComponent(s.clave) + "/file/" + encodeURIComponent(nom);
             a.textContent = lab;
             links.appendChild(a);
           });
-          td2.appendChild(links);
-          const td3 = document.createElement("td");
-          td3.appendChild(boton("Editar", async () => {
+          info.append(clave, sitio, links);
+          const editar = boton("Editar", async () => {
             const r = await fetch("/api/sitios/" + encodeURIComponent(s.clave), { method: "POST" });
             const data = await r.json();
-            if (!r.ok) { alert(data.error || "No se pudo abrir."); return; }
+            if (!r.ok) { aviso(data.error || "No se pudo abrir."); return; }
             location.search = "?s=" + data.id;
-          }));
-          tr.append(td1, td2, td3);
-          tb.appendChild(tr);
+          }, true, "pencil");
+          editar.classList.add("shrink-0");
+          card.append(info, editar);
+          lista.appendChild(card);
         });
-        tabla.appendChild(tb);
-        dash.appendChild(tabla);
+        dash.appendChild(lista);
       }
       main.append(subir, dash);
+      iconos();
     }
 
     function textoRespuesta(d) {
@@ -242,14 +499,29 @@
 
     function campoFormulario(d, idx) {
       const caja = document.createElement("div");
-      caja.className = "campo" + (d.respuesta ? " ok" : "");
+      caja.className = d.respuesta
+        ? "mb-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5"
+        : "mb-3 rounded-xl border border-stone-200 bg-stone-50/40 p-3.5";
       caja.dataset.duda = d.id;
+      const cabeza = document.createElement("div");
+      cabeza.className = "mb-2 flex items-start justify-between gap-3";
       const lab = document.createElement("label");
-      lab.textContent = (idx + 1) + ". " + d.pregunta;
-      caja.appendChild(lab);
+      lab.className = "text-sm font-medium leading-snug text-stone-900";
+      const n = document.createElement("span");
+      n.className = "mr-2 font-mono text-xs text-stone-400";
+      n.textContent = String(idx + 1).padStart(2, "0");
+      lab.append(n, document.createTextNode(d.pregunta));
+      cabeza.appendChild(lab);
+      if (d.respuesta) {
+        const ok = document.createElement("span");
+        ok.className = "inline-flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-700";
+        ok.append(icono("check", "h-3.5 w-3.5"), document.createTextNode("Listo"));
+        cabeza.appendChild(ok);
+      }
+      caja.appendChild(cabeza);
       if (d.detalle) {
         const det = document.createElement("div");
-        det.className = "detalle";
+        det.className = "mb-2 text-xs leading-relaxed text-stone-500";
         det.textContent = d.detalle;
         caja.appendChild(det);
       }
@@ -259,9 +531,9 @@
         [["confirmar", "Sí, usar " + d.valor + " m"], ["descartar", "No es medida"], ["otro", "Otro valor…"]].forEach(([v, t]) => {
           const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o);
         });
-        const num = input("number");
+        control(sel);
+        const num = input("number", "corto");
         num.placeholder = "Otro valor";
-        num.className = "corto";
         if (actual && actual.modo === "otro") {
           sel.value = "otro";
           num.value = actual.valor;
@@ -271,12 +543,16 @@
           num.style.display = "none";
         }
         sel.addEventListener("change", () => { num.style.display = sel.value === "otro" ? "" : "none"; });
-        caja.append(sel, num);
+        const fila = document.createElement("div");
+        fila.className = "flex flex-wrap items-center gap-2";
+        fila.append(sel, num);
+        caja.appendChild(fila);
       } else if (d.tipo === "si_no") {
         const sel = document.createElement("select");
         [["si", "Sí"], ["no", "No"]].forEach(([v, t]) => {
           const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o);
         });
+        control(sel);
         if (actual) sel.value = actual;
         caja.appendChild(sel);
       } else if (d.tipo === "opciones") {
@@ -287,6 +563,7 @@
           o.textContent = op.label;
           sel.appendChild(o);
         });
+        control(sel);
         if (actual != null) sel.value = String(actual);
         caja.appendChild(sel);
       } else if (d.tipo === "numero") {
@@ -310,18 +587,18 @@
         if (!el || !el.querySelector("input, select")) continue;
         const item = valorCampo(d, el);
         if (d.tipo === "numero" && (item.valor === "" || item.valor == null || Number.isNaN(Number(item.valor)))) {
-          alert("Falta: " + d.pregunta);
+          aviso("Falta: " + d.pregunta);
           el.querySelector("input")?.focus();
           return;
         }
         if (d.tipo === "texto" && !(item.nota || "").trim()) {
-          alert("Falta: " + d.pregunta);
+          aviso("Falta: " + d.pregunta);
           el.querySelector("input")?.focus();
           return;
         }
         if (d.tipo === "confirmar" && el.querySelector("select").value === "otro") {
           if (!el.querySelector("input").value) {
-            alert("Indica el otro valor para: " + d.pregunta);
+            aviso("Indica el otro valor para: " + d.pregunta);
             return;
           }
         }
@@ -334,7 +611,7 @@
         body: JSON.stringify({ respuestas }),
       });
       const data = await r.json();
-      if (!r.ok) { alert(data.error || "No se pudo guardar."); return; }
+      if (!r.ok) { aviso(data.error || "No se pudo guardar."); return; }
       sesion = data;
       vista = "preguntas";
       pintar();
@@ -343,31 +620,46 @@
     function formularioEquipo() {
       const box = document.createElement("div");
       const h = document.createElement("h2");
-      h.textContent = "Equipos en predio";
+      h.className = claseH2();
+      h.append(icono("box", "h-4 w-4"), document.createTextNode("Equipos en predio"));
       box.appendChild(h);
       if (sesion.equipos.length) {
-        const ul = document.createElement("ul");
-        sesion.equipos.forEach((e) => {
-          const li = document.createElement("li");
-          if (e.poligono) li.textContent = e.nombre + " (polígono: " + e.aristas.join(", ") + " m)";
-          else li.textContent = e.nombre + " " + e.ancho + " × " + e.alto + " m";
+        const ul = document.createElement("div");
+        ul.className = "mb-3 space-y-2";
+        sesion.equipos.forEach((e, i) => {
+          const li = document.createElement("div");
+          li.className = "flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-800";
+          const et = document.createElement("span");
+          et.className = "min-w-[8rem] flex-1";
+          if (e.poligono) et.textContent = e.nombre + " · polígono " + e.aristas.join(", ") + " m";
+          else et.textContent = e.nombre + " · " + e.ancho + " × " + e.alto + " m";
+          li.append(et, boton("Quitar", async () => {
+            const ref = e.id != null ? e.id : String(i);
+            const r = await fetch("/api/sesion/" + sesion.id + "/equipo/" + encodeURIComponent(ref), { method: "POST" });
+            const data = await r.json();
+            if (!r.ok) { aviso(data.error || "No se pudo quitar."); return; }
+            sesion = data;
+            pintar({ mantener: true });
+          }, "peligro", "trash-2"));
           ul.appendChild(li);
         });
         box.appendChild(ul);
       }
       const nom = input("text"); nom.placeholder = "Nombre";
-      const an = input("number"); an.placeholder = "Ancho"; an.className = "corto";
-      const al = input("number"); al.placeholder = "Largo"; al.className = "corto";
+      nom.id = "equipo-nombre";
+      nom.classList.add("min-w-[12rem]", "flex-1");
+      const an = input("number", "corto"); an.placeholder = "Ancho";
+      const al = input("number", "corto"); al.placeholder = "Largo";
       const poly = document.createElement("label");
-      poly.className = "check";
+      poly.className = "mt-3 inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700";
       const chk = document.createElement("input");
       chk.type = "checkbox";
+      chk.className = "h-4 w-4 rounded border-stone-300 accent-stone-900";
       poly.append(chk, document.createTextNode("Polígono irregular"));
       const aristas = input("text");
       aristas.placeholder = "Aristas en m, ej. 2.1, 1.4, 2.1, 1.4, 1.8";
+      aristas.classList.add("mt-2");
       aristas.style.display = "none";
-      aristas.style.width = "100%";
-      aristas.style.maxWidth = "420px";
       chk.addEventListener("change", () => {
         const on = chk.checked;
         an.style.display = on ? "none" : "";
@@ -375,7 +667,7 @@
         aristas.style.display = on ? "" : "none";
       });
       const fila = document.createElement("div");
-      fila.className = "fila";
+      fila.className = "mt-3 flex flex-wrap items-center gap-2";
       fila.append(nom, an, al, boton("Agregar equipo", async () => {
         if (!nom.value.trim()) return;
         const body = { nombre: nom.value, poligono: chk.checked };
@@ -393,8 +685,8 @@
           body: JSON.stringify(body),
         });
         sesion = await r.json();
-        pintar();
-      }));
+        pintar({ mantener: true, foco: "#equipo-nombre" });
+      }, false, "plus"));
       box.append(poly, aristas, fila);
       return box;
     }
@@ -402,26 +694,49 @@
     function formularioTorreEquipos() {
       const box = document.createElement("div");
       const h = document.createElement("h2");
-      h.textContent = "En la torre (elevación)";
+      h.className = claseH2();
+      h.append(icono("radio-tower", "h-4 w-4"), document.createTextNode("En la torre (elevación)"));
       box.appendChild(h);
       const ayuda = document.createElement("p");
-      ayuda.className = "ayuda";
-      ayuda.textContent = "Elige pata A, B o C. La elevación muestra dos caras 2D: A–B y B–C. MW / RF / soporte vacío salen en la pata y altura indicadas.";
+      ayuda.className = "mb-3 text-sm leading-relaxed text-stone-500";
+      ayuda.textContent = "Por defecto hay un sector RF en cada pata, a la altura de la torre. Puedes cambiar esa altura o quitarlo. La elevación muestra las caras A–B y B–C.";
       box.appendChild(ayuda);
       const lista = sesion.torre_equipos || [];
       if (lista.length) {
-        const ul = document.createElement("ul");
+        const ul = document.createElement("div");
+        ul.className = "mb-3 space-y-2";
         lista.forEach((e) => {
-          const li = document.createElement("li");
-          li.textContent = e.nombre + " · pata " + (e.pata || "?") + " @ " + Number(e.altura).toFixed(2) + " m";
-          li.appendChild(document.createTextNode(" "));
-          li.appendChild(boton("Quitar", async () => {
+          const li = document.createElement("div");
+          li.className = "flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-800";
+          const et = document.createElement("span");
+          et.className = "min-w-[8rem] flex-1 font-medium";
+          et.textContent = e.nombre + " · pata " + (e.pata || "?");
+          li.appendChild(et);
+          const alt = input("number", "corto");
+          alt.value = Number(e.altura).toFixed(2);
+          alt.title = "Altura en metros";
+          alt.addEventListener("change", async () => {
             const r = await fetch("/api/sesion/" + sesion.id + "/torre_equipo/" + encodeURIComponent(e.id), {
               method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ altura: Number(alt.value) }),
+            });
+            const data = await r.json();
+            if (!r.ok) { aviso(data.error || "No se pudo cambiar la altura."); return; }
+            sesion = data;
+          });
+          const unidad = document.createElement("span");
+          unidad.className = "text-xs text-stone-500";
+          unidad.textContent = "m";
+          li.append(alt, unidad, boton("Quitar", async () => {
+            const r = await fetch("/api/sesion/" + sesion.id + "/torre_equipo/" + encodeURIComponent(e.id), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({}),
             });
             sesion = await r.json();
-            pintar();
-          }, true));
+            pintar({ mantener: true });
+          }, "peligro", "trash-2"));
           ul.appendChild(li);
         });
         box.appendChild(ul);
@@ -433,6 +748,7 @@
         o.textContent = t;
         tipo.appendChild(o);
       });
+      control(tipo, "auto");
       const pata = document.createElement("select");
       [["A", "Pata A"], ["B", "Pata B"], ["C", "Pata C"]].forEach(([v, t]) => {
         const o = document.createElement("option");
@@ -440,14 +756,15 @@
         o.textContent = t;
         pata.appendChild(o);
       });
-      const alt = input("number");
+      control(pata, "corto");
+      const alt = input("number", "corto");
       alt.placeholder = "Altura m";
-      alt.className = "corto";
-      const nom = input("text");
-      nom.placeholder = "Etiqueta (opcional)";
-      nom.className = "corto";
+      const nom = input("text", "corto");
+      nom.placeholder = "Etiqueta";
+      nom.id = "torre-etiqueta";
+      nom.classList.add("w-36");
       const fila = document.createElement("div");
-      fila.className = "fila";
+      fila.className = "flex flex-wrap items-center gap-2";
       fila.append(tipo, pata, alt, nom, boton("Agregar a torre", async () => {
         if (!alt.value) return;
         const r = await fetch("/api/sesion/" + sesion.id + "/torre_equipo", {
@@ -461,10 +778,10 @@
           }),
         });
         const data = await r.json();
-        if (!r.ok) { alert(data.error || "No se pudo agregar."); return; }
+        if (!r.ok) { aviso(data.error || "No se pudo agregar."); return; }
         sesion = data;
-        pintar();
-      }));
+        pintar({ mantener: true, foco: "#torre-etiqueta" });
+      }, false, "plus"));
       box.appendChild(fila);
       return box;
     }
@@ -472,7 +789,7 @@
     async function abrirUbicacion() {
       const r = await fetch("/api/sesion/" + sesion.id + "/preparar", { method: "POST" });
       const data = await r.json();
-      if (!r.ok) { alert(data.error || "No se pudo abrir el predio."); return; }
+      if (!r.ok) { aviso(data.error || "No se pudo abrir el predio."); return; }
       sesion = data;
       seleccion = (sesion.piezas[0] && sesion.piezas[0].id) || null;
       vista = "ubicar";
@@ -618,7 +935,7 @@
 
     function enlace(texto, nombre) {
       const a = document.createElement("a");
-      a.className = "pdf";
+      a.className = "inline-flex items-center rounded-full border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 transition hover:border-stone-400";
       a.href = "/api/archivo/" + sesion.id + "/" + nombre;
       a.target = "_blank";
       a.download = nombre;
@@ -629,15 +946,20 @@
     function bloqueDescargas(archivos) {
       const box = document.createElement("div");
       if (!archivos) return box;
-      const p = document.createElement("p");
+      box.className = "mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3";
+      const tit = document.createElement("p");
+      tit.className = "mb-2 text-xs font-semibold uppercase tracking-widest text-stone-500";
+      tit.textContent = "Archivos";
+      const p = document.createElement("div");
+      p.className = "flex flex-wrap gap-2";
       if (archivos.planta) p.appendChild(enlace("PDF planta", archivos.planta));
       if (archivos.planta_dxf) p.appendChild(enlace("DXF planta", archivos.planta_dxf));
       if (archivos.elevacion) p.appendChild(enlace("PDF elevación", archivos.elevacion));
       if (archivos.elevacion_dxf) p.appendChild(enlace("DXF elevación", archivos.elevacion_dxf));
-      box.appendChild(p);
+      box.append(tit, p);
       if (archivos.sitio) {
         const nota = document.createElement("p");
-        nota.className = "ayuda";
+        nota.className = "mt-2 text-xs text-stone-500";
         nota.textContent = "Sitio guardado en sitios/" + archivos.sitio;
         box.appendChild(nota);
       }
@@ -647,10 +969,12 @@
     function listaLectura() {
       const box = document.createElement("div");
       const h = document.createElement("h2");
-      h.textContent = "Esto se dibuja";
+      h.className = claseH2();
+      h.append(icono("ruler", "h-4 w-4"), document.createTextNode("Esto se dibuja"));
       box.appendChild(h);
       const L = sesion.lectura;
-      const ul = document.createElement("ul");
+      const ul = document.createElement("div");
+      ul.className = "space-y-2";
       [
         "Predio " + L.predio[0] + " × " + L.predio[1] + " m",
         "Rectángulo de CWP " + L.plinto[0] + " × " + L.plinto[1] + " m",
@@ -658,7 +982,8 @@
         "Cuarto eléctrico " + L.cuarto[0] + " × " + L.cuarto[1] + " m",
         "Torre " + (L.tipo_torre || "autosoportada") + ", base " + L.torre_base + " m, altura " + L.torre_altura + " m",
       ].forEach((t) => {
-        const li = document.createElement("li");
+        const li = document.createElement("div");
+        li.className = "rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700";
         li.textContent = t;
         ul.appendChild(li);
       });
@@ -666,7 +991,10 @@
       return box;
     }
 
-    function pintar() {
+    function pintar(opts) {
+      const mantener = !!(opts && opts.mantener);
+      const y = window.scrollY;
+      if (!mantener) window.scrollTo(0, 0);
       if (!sesion) {
         pintarInicio();
         return;
@@ -675,74 +1003,119 @@
         pintarUbicacion();
         return;
       }
+      marcarPasos("datos");
       const main = $("pantalla");
-      main.className = "";
+      main.className = "mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-5 px-4 py-5 lg:grid-cols-2 lg:px-6";
       main.innerHTML = "";
       const foto = document.createElement("section");
-      foto.className = "panel";
-      const img = document.createElement("img");
-      img.className = "croquis";
-      img.alt = "Croquis";
-      img.src = "/api/imagen/" + sesion.id;
-      foto.appendChild(img);
+      foto.className = clasePanel() + " lg:sticky lg:top-20";
+      foto.appendChild(bloqueFoto(false));
       const lado = document.createElement("section");
-      lado.className = "panel";
+      lado.className = clasePanel();
+      const cabeza = document.createElement("div");
+      cabeza.className = "mb-4 flex items-start justify-between gap-3";
+      const tit = document.createElement("div");
       const h = document.createElement("h1");
-      h.textContent = sesion.pendientes
-        ? "Datos del sitio (" + sesion.pendientes + " pendientes)"
-        : "Datos del sitio (editables)";
-      lado.appendChild(h);
+      h.className = claseTitulo();
+      h.textContent = "Datos del sitio";
       const ayuda = document.createElement("p");
-      ayuda.className = "ayuda";
-      ayuda.textContent = "Tab para moverte entre campos. Puedes corregir clave, predio, base y altura de torre, etc. Guarda y luego acomoda / exporta.";
-      lado.appendChild(ayuda);
+      ayuda.className = claseAyuda();
+      ayuda.textContent = "Tab para moverte entre campos. Puedes corregir clave, predio, base y altura de torre. Guarda y luego acomoda o exporta.";
+      tit.append(ceja(sesion.pendientes ? "Faltan datos" : "Editables"), h, ayuda);
+      const badge = document.createElement("span");
+      badge.className = sesion.pendientes
+        ? "shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800"
+        : "shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800";
+      badge.textContent = sesion.pendientes ? sesion.pendientes + " pendientes" : "Completo";
+      cabeza.append(tit, badge);
+      lado.appendChild(cabeza);
 
       const form = document.createElement("form");
       form.id = "form-datos";
+      form.className = "mt-4";
       form.addEventListener("submit", (ev) => { ev.preventDefault(); enviarFormulario(); });
       sesion.dudas.forEach((d, i) => form.appendChild(campoFormulario(d, i)));
-      form.appendChild(boton(sesion.pendientes ? "Enviar datos" : "Guardar cambios", () => enviarFormulario()));
+      const acciones = document.createElement("div");
+      acciones.className = "mt-4 flex flex-wrap gap-2 border-t border-stone-200 pt-4";
+      acciones.appendChild(boton(
+        sesion.pendientes ? "Enviar datos" : "Guardar cambios",
+        () => enviarFormulario(),
+        false,
+        sesion.pendientes ? "check" : "save"
+      ));
+      form.appendChild(acciones);
       lado.appendChild(form);
 
-      if (sesion.modo === "preguntas") lado.appendChild(formularioEquipo());
+      lado.appendChild(formularioEquipo());
       lado.appendChild(formularioTorreEquipos());
       if (sesion.modo === "croquis") lado.appendChild(listaLectura());
-      if (!sesion.pendientes) lado.appendChild(boton("Acomodar torre y equipos", abrirUbicacion));
+      if (!sesion.pendientes) {
+        const ir = boton("Acomodar torre y equipos", abrirUbicacion, false, "move");
+        ir.classList.add("mt-4");
+        lado.appendChild(ir);
+      }
       lado.appendChild(bloqueDescargas(sesion.pdf));
       main.append(foto, lado);
-      const primero = form.querySelector("input, select");
-      if (primero && sesion.pendientes) setTimeout(() => primero.focus(), 50);
+      iconos();
+      if (mantener) window.scrollTo(0, y);
+      if (opts && opts.foco) {
+        const el = document.querySelector(opts.foco);
+        if (el) setTimeout(() => el.focus(), 40);
+      } else if (!mantener) {
+        const primero = form.querySelector("input, select");
+        if (primero && sesion.pendientes) setTimeout(() => primero.focus(), 50);
+      }
     }
 
     async function exportarPdf() {
       const r = await fetch("/api/sesion/" + sesion.id + "/exportar", { method: "POST" });
       const data = await r.json();
-      if (!r.ok) { alert(data.error || "No se pudo exportar."); return; }
+      if (!r.ok) { aviso(data.error || "No se pudo exportar."); return; }
       sesion = data;
       pintar();
     }
 
     function pintarUbicacion() {
+      marcarPasos("ubicar");
       const main = $("pantalla");
-      main.className = "";
+      main.className = "mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-5 px-4 py-5 lg:grid-cols-5 lg:px-6";
       main.innerHTML = "";
       const foto = document.createElement("section");
-      foto.className = "panel";
+      foto.className = clasePanel() + " lg:col-span-3";
+      foto.appendChild(bloqueFoto(true));
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.classList.add("plano");
+      svg.classList.add("plano", "mt-4", "rounded-xl", "border", "border-stone-200");
       foto.appendChild(svg);
       const lado = document.createElement("section");
-      lado.className = "panel";
-      lado.innerHTML = "<h1>Ubica la torre y los equipos</h1><p class=\"ayuda\">Arrastra piezas. El punto azul gira (se acopla a 0/90/180/270 si estás cerca). En polígonos, arrastra los vértices libres; al soltar se miden las aristas reales.</p>";
-      const lista = document.createElement("div"); lista.id = "lista-piezas";
-      const medidas = document.createElement("div"); medidas.id = "medidas";
-      const puertaBox = document.createElement("div"); puertaBox.id = "puerta";
+      lado.className = clasePanel() + " lg:col-span-2";
+      const h = document.createElement("h1");
+      h.className = claseTitulo();
+      h.textContent = "Ubica la torre y los equipos";
+      const ayuda = document.createElement("p");
+      ayuda.className = claseAyuda() + " mb-4";
+      ayuda.textContent = "Arrastra piezas. El punto oscuro gira y se acopla a 0/90/180/270 si estás cerca. En polígonos, arrastra los vértices; al soltar se miden las aristas reales.";
+      lado.append(ceja("Planta"), h, ayuda);
+      const lista = document.createElement("div");
+      lista.id = "lista-piezas";
+      lista.className = "mb-4 flex flex-wrap gap-2";
+      const medidas = document.createElement("div");
+      medidas.id = "medidas";
+      medidas.className = "rounded-xl border border-stone-200 bg-stone-50 p-3";
+      const puertaBox = document.createElement("div");
+      puertaBox.id = "puerta";
+      puertaBox.className = "mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3";
       lado.append(lista, medidas, puertaBox);
-      lado.appendChild(boton("Volver a los datos", () => { vista = "preguntas"; pintar(); }, true));
-      lado.appendChild(boton("Exportar PDF y DXF", exportarPdf));
+      const acciones = document.createElement("div");
+      acciones.className = "mt-4 flex flex-wrap gap-2";
+      acciones.append(
+        boton("Volver a los datos", () => { vista = "preguntas"; pintar(); }, true, "arrow-left"),
+        boton("Exportar PDF y DXF", exportarPdf, false, "download")
+      );
+      lado.appendChild(acciones);
       const links = document.createElement("div"); links.id = "links-pdf";
       lado.appendChild(links);
       main.append(foto, lado);
+      iconos();
       svg.addEventListener("pointerdown", empezarArrastre);
       if (!window.__planosArrastre) {
         window.addEventListener("pointermove", moverArrastre);
@@ -862,7 +1235,7 @@
       const [x0, y0] = aSvg(0, pred.fondo, pred, geo);
       svg.appendChild(ns("rect", {
         x: x0, y: y0, width: pred.ancho * geo.esc, height: pred.fondo * geo.esc,
-        fill: "#fff", stroke: "#1d4e89", "stroke-width": 2,
+        fill: "#fafaf9", stroke: "#1c1917", "stroke-width": 2,
       }));
       dibujarPuerta(svg, pred, geo);
       sesion.piezas.forEach((p) => svg.appendChild(dibujoPieza(p, pred, geo)));
@@ -888,19 +1261,26 @@
       const pts = contorno(p).map((q) => aSvg(q[0], q[1], pred, geo).join(",")).join(" ");
       g.appendChild(ns("polygon", {
         points: pts,
-        fill: p.id === seleccion ? "#d9e6f5" : "#e7eef8",
-        stroke: "#1d4e89",
+        fill: p.id === seleccion ? "#e7e5e4" : "#f5f5f4",
+        stroke: "#44403c",
         "stroke-width": 2,
       }));
       (p.hijos || []).forEach((h) => {
         const caja = [[h.dx, h.dy], [h.dx + h.w, h.dy], [h.dx + h.w, h.dy + h.h], [h.dx, h.dy + h.h]];
         const hp = caja.map(([x, y]) => localAMundo(p, x, y)).map((q) => aSvg(q[0], q[1], pred, geo).join(",")).join(" ");
-        g.appendChild(ns("polygon", { points: hp, fill: "none", stroke: "#1d4e89" }));
+        g.appendChild(ns("polygon", { points: hp, fill: "none", stroke: "#44403c" }));
       });
-      const [tx, ty] = aSvg(p.x + p.w / 2, p.y + p.h / 2, pred, geo);
-      const texto = ns("text", { x: tx, y: ty, "text-anchor": "middle", "font-size": 13, fill: "#1d4e89" });
-      texto.textContent = p.nombre;
-      g.appendChild(texto);
+      if (!(p.hijos || []).length) {
+        const pantalla = contorno(p).map((q) => aSvg(q[0], q[1], pred, geo));
+        g.appendChild(rotulo(p.nombre, pantalla));
+      }
+      (p.hijos || []).forEach((h) => {
+        const caja = [[h.dx, h.dy], [h.dx + h.w, h.dy], [h.dx + h.w, h.dy + h.h], [h.dx, h.dy + h.h]];
+        const pantalla = caja.map(([x, y]) => localAMundo(p, x, y)).map((q) => aSvg(q[0], q[1], pred, geo));
+        const nombre = rotulo(h.nombre, pantalla);
+        nombre.setAttribute("fill", "#1c1917");
+        g.appendChild(nombre);
+      });
       g.addEventListener("pointerdown", () => { seleccion = p.id; });
       return g;
     }
@@ -909,7 +1289,7 @@
       contorno(p).forEach((q, i) => {
         const [x, y] = aSvg(q[0], q[1], pred, geo);
         const c = ns("circle", {
-          cx: x, cy: y, r: 7, fill: "#c0392b", stroke: "#fff", "stroke-width": 2,
+          cx: x, cy: y, r: 7, fill: "#c2410c", stroke: "#fff", "stroke-width": 2,
           "data-pieza": p.id, "data-vert": String(i), cursor: "crosshair",
         });
         svg.appendChild(c);
@@ -920,7 +1300,7 @@
       (p.anclajes || []).forEach((a) => {
         const [mx, my] = localAMundo(p, a[0], a[1]);
         const [x, y] = aSvg(mx, my, pred, geo);
-        svg.appendChild(ns("rect", { x: x - 5, y: y - 5, width: 10, height: 10, fill: "#c0392b" }));
+        svg.appendChild(ns("rect", { x: x - 5, y: y - 5, width: 10, height: 10, fill: "#c2410c" }));
       });
     }
 
@@ -930,8 +1310,8 @@
       const [x1, y1] = aSvg(punta[0], punta[1], pred, geo);
       const [x2, y2] = aSvg(mango[0], mango[1], pred, geo);
       const g = ns("g", { "data-id": "giro", cursor: "grab" });
-      g.appendChild(ns("line", { x1, y1, x2, y2, stroke: "#1d4e89", "stroke-width": 1.5 }));
-      g.appendChild(ns("circle", { cx: x2, cy: y2, r: 9, fill: "#1d4e89" }));
+      g.appendChild(ns("line", { x1, y1, x2, y2, stroke: "#1c1917", "stroke-width": 1.5 }));
+      g.appendChild(ns("circle", { cx: x2, cy: y2, r: 9, fill: "#1c1917" }));
       svg.appendChild(g);
     }
 
@@ -942,8 +1322,8 @@
         if (m.metros < 0.04 || m.destino === "encima") return;
         const [a, b] = aSvg(m.x1, m.y1, pred, geo);
         const [c2, d] = aSvg(m.x2, m.y2, pred, geo);
-        svg.appendChild(ns("line", { x1: a, y1: b, x2: c2, y2: d, stroke: "#666", "stroke-dasharray": "4 3" }));
-        const texto = ns("text", { x: (a + c2) / 2 + 4, y: (b + d) / 2 - 4, "font-size": 12, fill: "#333" });
+        svg.appendChild(ns("line", { x1: a, y1: b, x2: c2, y2: d, stroke: "#78716c", "stroke-dasharray": "4 3" }));
+        const texto = ns("text", { x: (a + c2) / 2 + 4, y: (b + d) / 2 - 4, "font-size": 12, fill: "#44403c", "font-family": "IBM Plex Sans, Segoe UI, sans-serif" });
         texto.textContent = m.metros.toFixed(2);
         svg.appendChild(texto);
       });
@@ -962,13 +1342,13 @@
       else { x = pu.desde; y = pred.fondo - 0.25; w = pu.ancho; h = 0.25; }
       const [sx, sy] = aSvg(x, y + h, pred, geo);
       g.appendChild(ns("rect", {
-        x: sx, y: sy, width: Math.max(6, w * geo.esc), height: Math.max(6, h * geo.esc), fill: "#c0392b",
+        x: sx, y: sy, width: Math.max(6, w * geo.esc), height: Math.max(6, h * geo.esc), fill: "#c2410c",
       }));
 
       function hojaLinea(x1, y1, x2, y2) {
         const [a, b] = aSvg(x1, y1, pred, geo);
         const [c, d] = aSvg(x2, y2, pred, geo);
-        g.appendChild(ns("line", { x1: a, y1: b, x2: c, y2: d, stroke: "#c0392b", "stroke-width": 2 }));
+        g.appendChild(ns("line", { x1: a, y1: b, x2: c, y2: d, stroke: "#c2410c", "stroke-width": 2 }));
       }
       function arco(cx, cy, r, a0, a1) {
         const pasos = 10;
@@ -1033,58 +1413,83 @@
       });
     }
 
+    function piezaViva(id) {
+      return sesion.piezas.find((x) => x.id === id);
+    }
+
     function panelMedidas(p, pred) {
       const box = document.getElementById("medidas");
       if (!box || !p) return;
-      const activo = document.activeElement && box.contains(document.activeElement);
-      if (activo) return;
+      const activo = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
+      if (activo && box.dataset.pieza === p.id) {
+        const c = claros(p, pred);
+        box.querySelectorAll("input[data-campo]").forEach((inp) => {
+          if (inp === activo) return;
+          inp.value = inp.dataset.campo === "giro"
+            ? anguloDe(p).toFixed(1)
+            : c[inp.dataset.campo].metros.toFixed(2);
+        });
+        return;
+      }
       const c = claros(p, pred);
+      box.dataset.pieza = p.id;
       box.innerHTML = "";
       const titulo = document.createElement("h2");
+      titulo.className = "mb-2 text-sm font-semibold text-stone-900";
       titulo.textContent = p.nombre + " — claros y giro";
       box.appendChild(titulo);
       if (p.forma === "poly" && p.aristas) {
         const nota = document.createElement("p");
-        nota.className = "detalle";
+        nota.className = "mb-2 font-mono text-xs text-stone-500";
         nota.textContent = "Aristas actuales: " + p.aristas.map((a) => a.toFixed(2)).join(", ") + " m";
         box.appendChild(nota);
       }
       const grid = document.createElement("div");
-      grid.className = "metros";
+      grid.className = "grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-x-3 gap-y-2 text-sm text-stone-600";
       const mover = { izquierda: [1, 0], derecha: [-1, 0], abajo: [0, 1], arriba: [0, -1] };
       [["Izquierda", "izquierda"], ["Derecha", "derecha"], ["Abajo", "abajo"], ["Arriba", "arriba"]].forEach(([texto, lado]) => {
         const lab = document.createElement("span");
         const llega = c[lado].destino === "orilla" ? "orilla" : c[lado].destino === "encima" ? "encima" : c[lado].destino;
         lab.textContent = texto + " → " + llega;
-        const inp = input("number");
+        const inp = input("number", "celda");
+        inp.dataset.campo = lado;
         inp.value = c[lado].metros.toFixed(2);
         inp.addEventListener("change", async () => {
-          const delta = Number(inp.value) - claros(p, pred)[lado].metros;
-          p.x += mover[lado][0] * delta;
-          p.y += mover[lado][1] * delta;
-          encajar(p, pred);
+          const pieza = piezaViva(p.id);
+          if (!pieza) return;
+          const nuevo = Number(inp.value);
+          if (Number.isNaN(nuevo)) return;
+          const delta = nuevo - claros(pieza, pred)[lado].metros;
+          pieza.x += mover[lado][0] * delta;
+          pieza.y += mover[lado][1] * delta;
+          encajar(pieza, pred);
           await guardarUbicacion();
         });
         grid.append(lab, inp);
       });
       const labG = document.createElement("span");
       labG.textContent = "Giro (grados)";
-      const giro = input("number");
+      const giro = input("number", "celda");
+      giro.dataset.campo = "giro";
       giro.min = "0"; giro.max = "360"; giro.step = "0.1";
       giro.value = anguloDe(p).toFixed(1);
       giro.addEventListener("change", async () => {
-        p.ang = snapAng(normAng(Number(giro.value)));
-        encajar(p, pred);
+        const pieza = piezaViva(p.id);
+        if (!pieza) return;
+        pieza.ang = snapAng(normAng(Number(giro.value)));
+        encajar(pieza, pred);
         await guardarUbicacion();
       });
       grid.append(labG, giro);
       box.appendChild(grid);
       const snaps = document.createElement("div");
-      snaps.className = "fila";
+      snaps.className = "mt-3 flex flex-wrap gap-2";
       [0, 90, 180, 270].forEach((g) => {
         snaps.appendChild(boton(g + "°", async () => {
-          p.ang = g;
-          encajar(p, pred);
+          const pieza = piezaViva(p.id);
+          if (!pieza) return;
+          pieza.ang = g;
+          encajar(pieza, pred);
           await guardarUbicacion();
         }, true));
       });
@@ -1102,23 +1507,25 @@
       const resto = largo - (pu.desde + pu.ancho);
       box.innerHTML = "";
       const titulo = document.createElement("h2");
+      titulo.className = "mb-2 text-sm font-semibold text-stone-900";
       titulo.textContent = "Puerta";
       box.appendChild(titulo);
       const lados = document.createElement("div");
+      lados.className = "mb-3 flex flex-wrap gap-2";
       [["oeste", "Izquierda"], ["este", "Derecha"], ["sur", "Abajo"], ["norte", "Arriba"]].forEach(([id, nombre]) => {
         lados.appendChild(boton(nombre, async () => { sesion.puerta.lado = id; await guardarUbicacion(); }, id !== pu.lado));
       });
       box.appendChild(lados);
       const grid = document.createElement("div");
-      grid.className = "metros";
-      const an = input("number"); an.value = pu.ancho.toFixed(2);
-      const de = input("number"); de.value = pu.desde.toFixed(2);
+      grid.className = "grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-x-3 gap-y-2 text-sm text-stone-600";
+      const an = input("number", "celda"); an.value = pu.ancho.toFixed(2);
+      const de = input("number", "celda"); de.value = pu.desde.toFixed(2);
       an.addEventListener("change", async () => { sesion.puerta.ancho = Number(an.value); await guardarUbicacion(); });
       de.addEventListener("change", async () => { sesion.puerta.desde = Number(de.value); await guardarUbicacion(); });
       grid.append(span("Ancho de la puerta / portón"), an, span(vertical ? "Desde la esquina de abajo" : "Desde la esquina izquierda"), de);
       box.appendChild(grid);
       const nota = document.createElement("p");
-      nota.className = "detalle";
+      nota.className = "mt-2 text-xs leading-relaxed text-stone-500";
       nota.textContent = (pu.ancho > 1.5
         ? "Portón de doble ala hacia afuera (≥ 1.5 m). "
         : "Puerta de un ala. Si supera 1.5 m se dibuja como portón. ")
@@ -1127,6 +1534,7 @@
     }
 
     async function boot() {
+      iconos();
       const params = new URLSearchParams(location.search);
       if (params.get("s")) {
         const r = await fetch("/api/sesion/" + params.get("s"));

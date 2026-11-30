@@ -1,6 +1,6 @@
-"""Aplicación local: croquis, preguntas y PDF.
+"""Aplicación: croquis, preguntas y PDF.
 
-Se abre en el navegador, solo en esta computadora.
+Se abre en esta computadora y en los equipos de la misma red WiFi.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from PIL import Image
 from exportar import (
     SITIOS,
     abrir_sitio,
+    altura_torre,
+    asegurar_rf_punta,
     exportar,
     listar_sitios,
     mover_ubicacion,
@@ -27,7 +29,13 @@ from lectura import nueva_sesion, pendientes, responder, responder_lote
 
 RAIZ = Path(__file__).resolve().parent
 SESIONES = RAIZ / "sesiones"
-HOST, PUERTO = "127.0.0.1", 8766
+VENDOR = RAIZ / "vendor"
+HOST, PUERTO = "0.0.0.0", 8766
+TIPOS_WEB = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".woff2": "font/woff2",
+}
 TIPOS_ARCHIVO = {
     ".pdf": "application/pdf",
     ".dxf": "application/dxf",
@@ -36,15 +44,36 @@ TIPOS_ARCHIVO = {
 }
 
 
+def _ids_equipos(sesion: dict) -> bool:
+    """Cada equipo de predio lleva un id estable, para poder quitarlo después."""
+    equipos = sesion.setdefault("equipos", [])
+    usados = {e.get("id") for e in equipos if e.get("id")}
+    cambio = False
+    for i, equipo in enumerate(equipos):
+        if equipo.get("id"):
+            continue
+        n = i
+        while f"eq{n}" in usados:
+            n += 1
+        equipo["id"] = f"eq{n}"
+        usados.add(equipo["id"])
+        cambio = True
+    return cambio
+
+
 def _cargar(sesion_id: str) -> tuple[Path, dict]:
     carpeta = SESIONES / sesion_id
     meta = carpeta / "sesion.json"
     if not meta.is_file():
         raise FileNotFoundError(sesion_id)
-    return carpeta, json.loads(meta.read_text(encoding="utf-8"))
+    sesion = json.loads(meta.read_text(encoding="utf-8"))
+    if _ids_equipos(sesion):
+        _guardar(carpeta, sesion)
+    return carpeta, sesion
 
 
 def _guardar(carpeta: Path, sesion: dict) -> None:
+    asegurar_rf_punta(sesion)
     (carpeta / "sesion.json").write_text(json.dumps(sesion, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -84,12 +113,24 @@ class App(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _vendor(self, partes: list[str]) -> None:
+        base = VENDOR.resolve()
+        archivo = base.joinpath(*partes[1:]).resolve()
+        tipo = TIPOS_WEB.get(archivo.suffix.lower())
+        if (base != archivo and base not in archivo.parents) or not tipo or not archivo.is_file():
+            self._json(404, {"error": "No está ese recurso."})
+            return
+        self._bytes(200, archivo.read_bytes(), tipo)
+
     def do_GET(self) -> None:
         ruta = urlparse(self.path).path
         if ruta in ("/", "/index.html"):
             self._bytes(200, (RAIZ / "index.html").read_text(encoding="utf-8").encode("utf-8"), "text/html; charset=utf-8")
             return
         partes = [p for p in ruta.split("/") if p]
+        if partes and partes[0] == "vendor":
+            self._vendor(partes)
+            return
         if partes == ["api", "sitios"]:
             self._json(200, {"sitios": listar_sitios()})
             return
@@ -152,14 +193,20 @@ class App(BaseHTTPRequestHandler):
             if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "respuestas":
                 self._respuestas(partes[2], cuerpo)
                 return
+            if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "croquis":
+                self._cambiar_croquis(partes[2], cuerpo)
+                return
             if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "equipo":
                 self._equipo(partes[2], cuerpo)
+                return
+            if len(partes) == 5 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "equipo":
+                self._equipo_item(partes[2], partes[4])
                 return
             if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "torre_equipo":
                 self._torre_equipo(partes[2], cuerpo)
                 return
             if len(partes) == 5 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "torre_equipo":
-                self._borrar_torre_equipo(partes[2], partes[4])
+                self._torre_equipo_item(partes[2], partes[4], cuerpo)
                 return
             if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "preparar":
                 self._preparar(partes[2])
@@ -188,6 +235,21 @@ class App(BaseHTTPRequestHandler):
         carpeta = SESIONES / sesion["id"]
         carpeta.mkdir(parents=True)
         (carpeta / "croquis.png").write_bytes(png)
+        _guardar(carpeta, sesion)
+        self._json(200, _publico(sesion))
+
+    def _cambiar_croquis(self, sesion_id: str, cuerpo: bytes) -> None:
+        carpeta, sesion = _cargar(sesion_id)
+        data = json.loads(cuerpo.decode("utf-8"))
+        nombre = Path(data.get("nombre") or "croquis").name
+        raw = _b64(data.get("datos") or "")
+        if not raw:
+            raise ValueError("El archivo llegó vacío.")
+        if len(raw) > 20_000_000:
+            raise ValueError("El archivo pasa de 20 MB.")
+        png, _, _ = _a_png(nombre, raw)
+        (carpeta / "croquis.png").write_bytes(png)
+        sesion["archivo"] = nombre
         _guardar(carpeta, sesion)
         self._json(200, _publico(sesion))
 
@@ -231,7 +293,31 @@ class App(BaseHTTPRequestHandler):
             equipo["ancho"] = float(data["ancho"])
             equipo["alto"] = float(data["alto"])
             equipo["poligono"] = False
+        _ids_equipos(sesion)
+        usados = {e.get("id") for e in sesion["equipos"]}
+        n = len(sesion["equipos"])
+        while f"eq{n}" in usados:
+            n += 1
+        equipo["id"] = f"eq{n}"
         sesion["equipos"].append(equipo)
+        _guardar(carpeta, sesion)
+        self._json(200, _publico(sesion))
+
+    def _equipo_item(self, sesion_id: str, equipo_id: str) -> None:
+        carpeta, sesion = _cargar(sesion_id)
+        equipos = sesion.setdefault("equipos", [])
+        ref = equipo_id
+        idx = next((i for i, e in enumerate(equipos) if str(e.get("id")) == ref), None)
+        if idx is None and ref.isdigit():
+            numero = int(ref)
+            if 0 <= numero < len(equipos):
+                idx = numero
+        if idx is None:
+            raise ValueError("No está ese equipo.")
+        quitado = equipos.pop(idx)
+        pid = quitado.get("id")
+        if pid and sesion.get("piezas"):
+            sesion["piezas"] = [p for p in sesion["piezas"] if p.get("id") != pid]
         _guardar(carpeta, sesion)
         self._json(200, _publico(sesion))
 
@@ -259,11 +345,28 @@ class App(BaseHTTPRequestHandler):
         _guardar(carpeta, sesion)
         self._json(200, _publico(sesion))
 
-    def _borrar_torre_equipo(self, sesion_id: str, equipo_id: str) -> None:
+    def _torre_equipo_item(self, sesion_id: str, equipo_id: str, cuerpo: bytes) -> None:
         carpeta, sesion = _cargar(sesion_id)
-        sesion["torre_equipos"] = [
-            e for e in (sesion.get("torre_equipos") or []) if e.get("id") != equipo_id
-        ]
+        data = json.loads(cuerpo.decode("utf-8")) if cuerpo else {}
+        equipos = sesion.setdefault("torre_equipos", [])
+        if data.get("altura") is None:
+            sesion["torre_equipos"] = [e for e in equipos if e.get("id") != equipo_id]
+        else:
+            altura = float(data["altura"])
+            if altura <= 0:
+                raise ValueError("La altura debe ser mayor que 0.")
+            punta = altura_torre(sesion)
+            encontrado = False
+            for equipo in equipos:
+                if equipo.get("id") != equipo_id:
+                    continue
+                equipo["altura"] = altura
+                equipo["en_punta"] = bool(punta and abs(altura - punta) < 0.05)
+                if data.get("nombre"):
+                    equipo["nombre"] = str(data["nombre"])[:24]
+                encontrado = True
+            if not encontrado:
+                raise ValueError("No está ese equipo de torre.")
         _guardar(carpeta, sesion)
         self._json(200, _publico(sesion))
 
@@ -308,14 +411,30 @@ def _a_png(nombre: str, raw: bytes) -> tuple[bytes, int, int]:
     return out.getvalue(), im.width, im.height
 
 
+def _ips_lan() -> list[str]:
+    import socket
+    ips = []
+    try:
+        nombre = socket.gethostname()
+        for info in socket.getaddrinfo(nombre, None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and ip not in ips:
+                ips.append(ip)
+    except OSError:
+        pass
+    return ips
+
+
 def main() -> None:
     SESIONES.mkdir(exist_ok=True)
     SITIOS.mkdir(exist_ok=True)
     httpd = ThreadingHTTPServer((HOST, PUERTO), App)
-    url = f"http://{HOST}:{PUERTO}"
-    print(f"Planos en {url}")
+    local = f"http://127.0.0.1:{PUERTO}"
+    print(f"Planos en {local}")
+    for ip in _ips_lan():
+        print(f"En la red: http://{ip}:{PUERTO}")
     print(f"Sitios guardados en {SITIOS}")
-    webbrowser.open(url)
+    webbrowser.open(local)
     httpd.serve_forever()
 
 

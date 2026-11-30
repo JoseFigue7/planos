@@ -20,6 +20,11 @@ COLORES = {
 class Trazo:
     lineas: list = field(default_factory=list)
     textos: list = field(default_factory=list)
+    # (ruta, x, y, ancho, alto, voltear). x,y es la esquina inferior izquierda, en metros.
+    imagenes: list = field(default_factory=list)
+
+    def imagen(self, ruta, x, y, ancho, alto, voltear=False):
+        self.imagenes.append((str(ruta), float(x), float(y), float(ancho), float(alto), bool(voltear)))
 
     def linea(self, x1, y1, x2, y2, color="negro", capa="0", grosor=0.0):
         self.lineas.append((x1, y1, x2, y2, color, capa, grosor))
@@ -105,6 +110,9 @@ def guardar_pdf(trazo: Trazo, ruta: str, titulo: str, cajetin: list[tuple[str, s
                 exagerar_x: float = 1.0) -> None:
     xs = [p for ln in trazo.lineas for p in (ln[0], ln[2])]
     ys = [p for ln in trazo.lineas for p in (ln[1], ln[3])]
+    for _ruta, ix, iy, iw, ih, _voltear in trazo.imagenes:
+        xs.extend((ix, ix + iw))
+        ys.extend((iy, iy + ih))
     minx, maxx = min(xs), max(xs)
     miny, maxy = min(ys), max(ys)
     ancho = max(maxx - minx, 0.1) * exagerar_x
@@ -127,6 +135,12 @@ def guardar_pdf(trazo: Trazo, ruta: str, titulo: str, cajetin: list[tuple[str, s
             oy - (y - miny) * escala,
         )
 
+    for origen, ix, iy, iw, ih, voltear in trazo.imagenes:
+        p1 = px(ix, iy + ih)
+        p2 = px(ix + iw, iy)
+        rect = pymupdf.Rect(min(p1.x, p2.x), min(p1.y, p2.y), max(p1.x, p2.x), max(p1.y, p2.y))
+        page.insert_image(rect, filename=_png_para_pdf(origen, voltear), keep_proportion=False)
+
     shape = page.new_shape()
     for x1, y1, x2, y2, color, _capa, _g in trazo.lineas:
         shape.draw_line(px(x1, y1), px(x2, y2))
@@ -136,7 +150,11 @@ def guardar_pdf(trazo: Trazo, ruta: str, titulo: str, cajetin: list[tuple[str, s
 
     for x, y, texto, alto, color, _capa, rot, centro in trazo.textos:
         pt = px(x, y)
-        fs = max(6, min(11, alto * escala * 0.85))
+        fs = alto * escala * 0.85
+        if alto >= 0.24:
+            fs = max(6, min(11, fs))
+        else:
+            fs = max(3.2, min(10, fs))
         if centro:
             pt = pymupdf.Point(pt.x - fs * len(texto) * 0.22, pt.y)
         page.insert_text(
@@ -151,8 +169,25 @@ def guardar_pdf(trazo: Trazo, ruta: str, titulo: str, cajetin: list[tuple[str, s
     page.insert_text(pymupdf.Point(32, 608), titulo, fontsize=10, fontname="hebo", color=(0, 0, 0))
     page.insert_textbox(pymupdf.Rect(32, 618, 300, 780), nota, fontsize=7, fontname="helv", color=(0.25, 0.25, 0.25), align=0)
     _cajetin(page, cajetin)
-    doc.save(ruta)
+    doc.save(ruta, deflate=True, garbage=3)
     doc.close()
+
+
+def _png_para_pdf(ruta: str, voltear: bool) -> str:
+    """Versión a tamaño de hoja, volteada si el equipo va en la pata izquierda."""
+    from pathlib import Path
+    from PIL import Image
+    cache = Path(__file__).resolve().parents[1] / ".cache_simbolos"
+    cache.mkdir(exist_ok=True)
+    origen = Path(ruta)
+    destino = cache / f"{origen.stem}{'_izq' if voltear else ''}_pdf.png"
+    if not destino.is_file() or destino.stat().st_mtime < origen.stat().st_mtime:
+        im = Image.open(origen)
+        if voltear:
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        im.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+        im.save(destino, format="PNG", optimize=True)
+    return str(destino)
 
 
 def _cajetin(page: pymupdf.Page, filas: list[tuple[str, str]]) -> None:

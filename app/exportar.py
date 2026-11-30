@@ -57,6 +57,45 @@ def archivar_sitio(sesion: dict, carpeta_sesion: Path, salidas: dict) -> Path:
     return destino
 
 
+def altura_torre(sesion: dict) -> float | None:
+    if sesion.get("modo") == "croquis":
+        valor = (sesion.get("lectura") or {}).get("torre_altura")
+    else:
+        valor = _valor(sesion, "torre_altura")
+    try:
+        altura = float(valor)
+    except (TypeError, ValueError):
+        return None
+    return altura if altura > 0 else None
+
+
+def asegurar_rf_punta(sesion: dict) -> bool:
+    """Tres sectores RF, uno por pata, a la altura de la torre. Se pueden quitar o bajar."""
+    altura = altura_torre(sesion)
+    if not altura:
+        return False
+    cambio = False
+    equipos = sesion.setdefault("torre_equipos", [])
+    if not sesion.get("rf_punta_listo"):
+        if not any(str(e.get("tipo") or "").lower() == "rf" for e in equipos):
+            for pata in ("A", "B", "C"):
+                equipos.append({
+                    "id": f"rf{pata}",
+                    "tipo": "rf",
+                    "pata": pata,
+                    "nombre": "RF",
+                    "altura": round(altura, 3),
+                    "en_punta": True,
+                })
+        sesion["rf_punta_listo"] = True
+        cambio = True
+    for equipo in equipos:
+        if equipo.get("en_punta") and abs(float(equipo.get("altura") or 0) - altura) > 0.01:
+            equipo["altura"] = round(altura, 3)
+            cambio = True
+    return cambio
+
+
 def preparar_ubicacion(sesion: dict) -> None:
     if pendientes(sesion):
         raise RuntimeError("Todavía hay preguntas sin responder.")
@@ -148,7 +187,7 @@ def exportar(sesion: dict, carpeta: Path) -> dict:
     modelo["puerta"] = sesion["puerta"]
     planta = _planta(modelo)
     elev = _elevacion(modelo)
-    nota = "Medidas confirmadas antes de exportar."
+    nota = ""
     caj = _filas(sesion, "PLANTA", "RF-01", "SIN ESC.")
     caj_e = _filas(sesion, "ELEVACION", "RF-02", "ESC:100/75")
     clave = _clave_archivo(sesion)
@@ -163,8 +202,8 @@ def exportar(sesion: dict, carpeta: Path) -> dict:
     if modelo["torre_altura"]:
         guardar_pdf(
             elev, str(ruta_e), titulo_e, caj_e,
-            "La punta de la torre no se acota. El ancho dibujado es la base.",
-            exagerar_x=6,
+            "Cotas en metros. El dibujo sigue la altura real de la torre.",
+            exagerar_x=1 if elev.imagenes else 6,
         )
         guardar_dxf(elev, str(ruta_dxf_e))
     else:
@@ -315,7 +354,7 @@ def construir_piezas(sesion: dict) -> tuple[list, dict]:
     else:
         y = 0.4
         for i, eq in enumerate(m["equipos"]):
-            pieza = _equipo_pieza(f"eq{i}", eq)
+            pieza = _equipo_pieza(str(eq.get("id") or f"eq{i}"), eq)
             if y + pieza["h"] > alto - 0.2:
                 break
             pieza["x"], pieza["y"] = 0.4, y
@@ -619,11 +658,20 @@ def _planta_piezas(m: dict) -> Trazo:
 
 
 def _dibujar_pieza(t: Trazo, pieza: dict) -> None:
+    import math
     pts = _contorno(pieza)
     forma = pieza.get("forma")
     if forma in ("torre", "arriostrada") or (forma == "monopolo"):
         if forma == "monopolo":
             t.poly(pts, "rojo", "TORRE", cerrado=True)
+            cx = pieza["x"] + pieza["w"] / 2
+            cy = pieza["y"] + pieza["h"] / 2
+            radio = pieza["w"] * 0.28
+            anillo = [
+                (cx + radio * math.cos(2 * math.pi * i / 16), cy + radio * math.sin(2 * math.pi * i / 16))
+                for i in range(16)
+            ]
+            t.poly(anillo, "rojo", "TORRE")
         else:
             _torre(t, pts)
         t.cota_alineada(pts[0], pts[1], -0.45, f"{pieza.get('lado', pieza['w']):.2f}")
@@ -638,10 +686,8 @@ def _dibujar_pieza(t: Trazo, pieza: dict) -> None:
             t.linea(cercano[0], cercano[1], mx, my, "rojo", "TORRE")
         return
     t.poly(pts, "azul", "EQUIPO")
-    cx = pieza["x"] + pieza["w"] / 2
-    cy = pieza["y"] + pieza["h"] / 2
     if not pieza.get("hijos"):
-        t.texto(cx, cy, pieza["nombre"], 0.16, "azul", "EQUIPO", centro=True)
+        _texto_dentro(t, pieza["nombre"], pts)
     aristas = pieza.get("aristas")
     if forma == "poly" and aristas and len(pts) >= 3:
         for i, largo in enumerate(aristas):
@@ -659,9 +705,40 @@ def _dibujar_pieza(t: Trazo, pieza: dict) -> None:
             _local_mundo(pieza, dx, dy + hh),
         ]
         t.poly(caja, "azul", "EQUIPO")
-        mx = sum(p[0] for p in caja) / 4
-        my = sum(p[1] for p in caja) / 4
-        t.texto(mx, my, hijo["nombre"], 0.14, "azul", "EQUIPO", centro=True)
+        _texto_dentro(t, hijo["nombre"], caja, 0.14)
+
+
+def _alto_que_cabe(nombre: str, poly, alto_max: float) -> float:
+    """Alto de letra, en metros, para que el rótulo horizontal quede dentro del polígono."""
+    if not nombre or len(poly) < 3:
+        return alto_max
+    cx = sum(p[0] for p in poly) / len(poly)
+    cy = sum(p[1] for p in poly) / len(poly)
+    lo, hi, mejor = 0.035, alto_max, 0.035
+    for _ in range(12):
+        medio = (lo + hi) / 2
+        ancho = len(nombre) * medio * 0.58
+        alto = medio * 1.15
+        esquinas = (
+            (cx - ancho / 2, cy - alto / 2),
+            (cx + ancho / 2, cy - alto / 2),
+            (cx + ancho / 2, cy + alto / 2),
+            (cx - ancho / 2, cy + alto / 2),
+        )
+        if all(_dentro(x, y, poly) for x, y in esquinas):
+            mejor = medio
+            lo = medio
+        else:
+            hi = medio
+    return mejor
+
+
+def _texto_dentro(t: Trazo, nombre: str, poly, alto_max: float = 0.2) -> None:
+    if not nombre or len(poly) < 3:
+        return
+    cx = sum(p[0] for p in poly) / len(poly)
+    cy = sum(p[1] for p in poly) / len(poly)
+    t.texto(cx, cy, nombre, _alto_que_cabe(nombre, poly, alto_max), "azul", "EQUIPO", centro=True)
 
 
 def _punteada(t: Trazo, x1, y1, x2, y2) -> None:
@@ -827,29 +904,67 @@ def _caja(t: Trazo, x, y, w, h, nombre):
 
 
 def _elevacion(m: dict) -> Trazo:
+    from simbolos_elev import elevacion_con_fotos
+    con_fotos = elevacion_con_fotos(m)
+    if con_fotos is not None:
+        return con_fotos
     t = Trazo()
     if not m["torre_altura"] or not m["torre_base"]:
         t.texto(0, 0, "Sin torre", 0.4, "negro", "TEXTO")
         return t
     h, base = m["torre_altura"], m["torre_base"]
+    tipo = m.get("tipo_torre") or "autosoportada"
     accesorios = list(m.get("torre_equipos") or [])
     # Dos elevaciones 2D: cara A–B y cara B–C. Cada equipo va a la pata elegida.
-    _torre_elev(t, 0, 0, base, h, "A", "B", accesorios=accesorios)
-    _torre_elev(t, base + 4.5, 0, base, h, "B", "C", accesorios=accesorios)
+    _torre_elev(t, 0, 0, base, h, "A", "B", tipo, accesorios)
+    _torre_elev(t, base + 4.5, 0, base, h, "B", "C", tipo, accesorios)
     return t
 
 
-def _torre_elev(t: Trazo, x, y, base, h, pata_izq, pata_der, paneles=18, accesorios=None):
-    for i in range(paneles):
-        y0, y1 = y + h * i / paneles, y + h * (i + 1) / paneles
-        t.linea(x, y0, x + base, y1, "rojo", "ENTRAMADO")
-        t.linea(x + base, y0, x, y1, "rojo", "ENTRAMADO")
-    t.rect(x, y, base, h, "negro", "TORRE")
-    t.texto(x, y + h + 0.35, f"PATA {pata_izq}", 0.32, "negro", "TEXTO")
-    t.texto(x + base, y + h + 0.35, f"PATA {pata_der}", 0.32, "negro", "TEXTO")
-    t.cota_v(y, y + h, x + base + 0.25, x + base + 0.9, f"{h:.2f}")
+def _torre_elev(t: Trazo, x, y, base, h, pata_izq, pata_der, tipo="autosoportada", accesorios=None):
+    if tipo == "monopolo":
+        _poste_elev(t, x, y, base, h)
+    else:
+        _celosia_elev(t, x, y, base, h)
+    t.texto(x, y + h + 0.55, f"PATA {pata_izq}", 0.32, "negro", "TEXTO")
+    t.texto(x + base, y + h + 0.55, f"PATA {pata_der}", 0.32, "negro", "TEXTO")
+    t.cota_v(y, y + h, x + base + 0.35, x + base + 1.05, f"{h:.2f}")
     t.cota_h(x, x + base, y, y - 0.6, f"{base:.2f}")
     _dibujar_accesorios_elev(t, x, y, base, h, accesorios or [], pata_izq, pata_der)
+
+
+def _celosia_elev(t: Trazo, x, y, base, h) -> None:
+    """Torre de celosía: montantes, horizontales y cruces."""
+    tramos = max(8, min(14, int(round(h / 3.2)) or 8))
+    for i in range(tramos + 1):
+        yy = y + h * i / tramos
+        t.linea(x, yy, x + base, yy, "negro", "TORRE")
+    for i in range(tramos):
+        y0 = y + h * i / tramos
+        y1 = y + h * (i + 1) / tramos
+        t.linea(x, y0, x + base, y1, "rojo", "ENTRAMADO")
+        t.linea(x + base, y0, x, y1, "rojo", "ENTRAMADO")
+    t.linea(x, y, x, y + h, "negro", "TORRE")
+    t.linea(x + base, y, x + base, y + h, "negro", "TORRE")
+    # Plataforma de punta, donde suelen ir los sectores.
+    t.linea(x - 0.22, y + h, x + base + 0.22, y + h, "negro", "TORRE")
+    t.linea(x - 0.22, y + h + 0.12, x + base + 0.22, y + h + 0.12, "negro", "TORRE")
+    t.linea(x - 0.22, y + h, x - 0.22, y + h + 0.12, "negro", "TORRE")
+    t.linea(x + base + 0.22, y + h, x + base + 0.22, y + h + 0.12, "negro", "TORRE")
+
+
+def _poste_elev(t: Trazo, x, y, base, h) -> None:
+    """Monopolo: fuste con anillos y plataforma superior."""
+    margen = base * 0.18
+    t.rect(x + margen, y, base - 2 * margen, h, "negro", "TORRE")
+    anillos = max(4, min(8, int(round(h / 8)) or 4))
+    for i in range(1, anillos):
+        yy = y + h * i / anillos
+        t.linea(x + margen, yy, x + base - margen, yy, "rojo", "ENTRAMADO")
+    t.linea(x, y + h, x + base, y + h, "negro", "TORRE")
+    t.linea(x, y + h + 0.12, x + base, y + h + 0.12, "negro", "TORRE")
+    t.linea(x, y + h, x, y + h + 0.12, "negro", "TORRE")
+    t.linea(x + base, y + h, x + base, y + h + 0.12, "negro", "TORRE")
 
 
 def _dibujar_accesorios_elev(
@@ -865,32 +980,29 @@ def _dibujar_accesorios_elev(
         if pata not in (izq, der):
             continue
         en_cara.append((acc, pata == der))
-    contador_lado = {False: 0, True: 0}
     for acc, derecha in en_cara:
         tipo = (acc.get("tipo") or "rf").lower()
         alt = float(acc.get("altura") or 0)
         if alt <= 0 or alt > h + 0.05:
             continue
-        i = contador_lado[derecha]
-        contador_lado[derecha] = i + 1
         yy = y + alt
         if derecha:
             ancla_x = x + base
             fuera = 1.0
-            cota_x = x + base + 1.35 + (i % 3) * 0.55
         else:
             ancla_x = x
             fuera = -1.0
-            cota_x = x - 1.35 - (i % 3) * 0.55
-        etiqueta = (acc.get("nombre") or _etiqueta_accesorio(tipo)).upper()
-        pata_txt = str(acc.get("pata") or "").upper().replace("PATA", "").strip() or "?"
+        etiqueta = str(acc.get("nombre") or _etiqueta_accesorio(tipo))
         _figura_accesorio(t, ancla_x, yy, fuera, tipo)
-        t.linea(ancla_x, yy, ancla_x + fuera * 1.15, yy, "azul", "EQUIPO")
-        t.texto(
-            ancla_x + fuera * 1.45, yy + 0.2,
-            f"{etiqueta} ({pata_txt})", 0.2, "azul", "TEXTO", centro=True,
-        )
-        t.cota_v(y, yy, cota_x, cota_x + 0.35 * (-1 if derecha else 1), f"{alt:.2f}")
+        alto_txt = 0.28
+        linea_h = f"h={alt:.2f}"
+        ancho = max(len(etiqueta), len(linea_h)) * alto_txt * 0.55
+        if derecha:
+            x_txt = ancla_x + 2.8
+        else:
+            x_txt = ancla_x - 2.8 - ancho
+        t.texto(x_txt, yy + 0.2, etiqueta, alto_txt, "azul", "TEXTO")
+        t.texto(x_txt, yy - 0.28, linea_h, alto_txt, "azul", "TEXTO")
 
 
 def _etiqueta_accesorio(tipo: str) -> str:
@@ -902,54 +1014,54 @@ def _etiqueta_accesorio(tipo: str) -> str:
 
 
 def _figura_accesorio(t: Trazo, ancla_x: float, yy: float, fuera: float, tipo: str) -> None:
-    """Símbolo esquemático colgando del costado de la torre."""
+    """La cota marca la altura. El RF llega hasta esa altura; el plato y el soporte se centran ahí."""
     import math
-    if tipo == "mw":
-        # Plato de microonda (círculo aproximado).
-        cx = ancla_x + fuera * 0.55
-        r = 0.45
-        pasos = 16
-        pts = []
-        for i in range(pasos):
-            a = 2 * math.pi * i / pasos
-            pts.append((cx + r * math.cos(a), yy + r * math.sin(a) * 0.7))
-        t.poly(pts, "azul", "EQUIPO", cerrado=True)
-        t.linea(ancla_x, yy, cx - fuera * r * 0.3, yy, "azul", "EQUIPO")
-    elif tipo == "rf":
-        # Panel sectorial: rectángulo vertical.
-        w, hh = 0.35, 1.1
-        x0 = ancla_x + fuera * 0.15 if fuera > 0 else ancla_x - 0.15 - w
-        t.rect(x0, yy - hh / 2, w, hh, "azul", "EQUIPO")
-        t.linea(ancla_x, yy, x0 + (w if fuera > 0 else 0), yy, "azul", "EQUIPO")
+    if tipo == "rf":
+        w, hh = 0.85, 4.2
+        x0 = ancla_x + fuera * 0.18 if fuera > 0 else ancla_x + fuera * 0.18 - w
+        t.rect(x0, yy - hh, w, hh, "azul", "EQUIPO")
+        t.linea(x0 + 0.16, yy - 0.55, x0 + w - 0.16, yy - 0.55, "azul", "EQUIPO")
+        t.linea(x0 + 0.16, yy - hh + 0.55, x0 + w - 0.16, yy - hh + 0.55, "azul", "EQUIPO")
+        t.linea(x0 + w / 2, yy - 0.55, x0 + w / 2, yy - hh + 0.55, "azul", "EQUIPO")
+        soporte = x0 if fuera < 0 else x0 + w
+        t.linea(ancla_x, yy - 0.7, soporte, yy - 0.7, "azul", "EQUIPO")
+        t.linea(ancla_x, yy - 1.8, soporte, yy - 1.4, "azul", "EQUIPO")
+    elif tipo == "mw":
+        radio, fondo = 1.7, 0.7
+        boca_x = ancla_x + fuera * 2.4
+        pasos = 12
+        lomo = []
+        for i in range(pasos + 1):
+            avance = i / pasos
+            py = yy + radio * (1 - 2 * avance)
+            panza = 1 - (2 * avance - 1) ** 2
+            lomo.append((boca_x - fuera * fondo * panza, py))
+        t.poly(lomo, "azul", "EQUIPO", cerrado=False)
+        t.linea(lomo[0][0], lomo[0][1], lomo[-1][0], lomo[-1][1], "azul", "EQUIPO")
+        t.linea(ancla_x, yy, lomo[pasos // 2][0], yy, "azul", "EQUIPO")
     else:
-        # Soporte vacío: ménsula en L.
-        reach = 0.7
-        t.linea(ancla_x, yy, ancla_x + fuera * reach, yy, "azul", "EQUIPO")
-        t.linea(
-            ancla_x + fuera * reach, yy,
-            ancla_x + fuera * reach, yy - 0.25,
-            "azul", "EQUIPO",
-        )
-        t.poly(
-            [
-                (ancla_x + fuera * 0.15, yy - 0.08),
-                (ancla_x + fuera * (reach - 0.05), yy - 0.08),
-                (ancla_x + fuera * (reach - 0.05), yy + 0.08),
-                (ancla_x + fuera * 0.15, yy + 0.08),
-            ],
-            "azul", "EQUIPO",
-        )
+        reach = 2.3
+        extremo = ancla_x + fuera * reach
+        t.linea(ancla_x, yy, extremo, yy, "azul", "EQUIPO")
+        t.linea(ancla_x, yy - 1.1, extremo, yy, "azul", "EQUIPO")
+        placa = 0.08 if fuera > 0 else -0.08
+        t.rect(extremo if fuera > 0 else extremo - 0.08, yy - 0.28, abs(placa), 0.56, "azul", "EQUIPO")
 
 
 def _torre(t: Trazo, verts):
+    """Planta de torre triangular: caras, anillo interior y placas de pata."""
     t.poly(verts, "azul", "TORRE")
     cx = sum(p[0] for p in verts) / 3
     cy = sum(p[1] for p in verts) / 3
-    interior = [(cx + (p[0] - cx) * 0.45, cy + (p[1] - cy) * 0.45) for p in verts]
+    interior = [(cx + (p[0] - cx) * 0.42, cy + (p[1] - cy) * 0.42) for p in verts]
     t.poly(interior, "azul", "TORRE")
-    for p in verts:
+    for i, p in enumerate(verts):
+        q = verts[(i + 1) % len(verts)]
+        medio = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        t.linea(interior[i][0], interior[i][1], medio[0], medio[1], "azul", "TORRE")
+        t.linea(interior[(i + 1) % len(verts)][0], interior[(i + 1) % len(verts)][1], medio[0], medio[1], "azul", "TORRE")
         t.linea(cx, cy, p[0], p[1], "azul", "TORRE")
-        t.rect(p[0] - 0.18, p[1] - 0.18, 0.36, 0.36, "azul", "TORRE")
+        t.rect(p[0] - 0.22, p[1] - 0.22, 0.44, 0.44, "azul", "TORRE")
 
 
 def _norte(t: Trazo, x, y):
