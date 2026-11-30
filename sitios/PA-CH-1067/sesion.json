@@ -1,0 +1,264 @@
+{
+  "modo": "preguntas",
+  "cajetin": {
+    "proyecto": "SEGUNDA RONDA",
+    "nombre": "PTI MANTENIMIENTO",
+    "direccion": "ORILLAS DEL RIO",
+    "clave_proyecto": "PTI",
+    "sitio": "MANACA SEVIL-A",
+    "acotacion": "MTS",
+    "reviso": "DAVID ABREGO",
+    "aprobo": "JUAN FIGUEROA",
+    "dibujo": "JOSE FIGUEROA",
+    "fecha": "NOVIEMBRE 2026",
+    "clave": "PA-CH-1067"
+  },
+  "lectura": {},
+  "equipos": [
+    {
+      "nombre": "CWP",
+      "ancho": 1.7,
+      "alto": 2.8,
+      "poligono": false
+    },
+    {
+      "nombre": "Planta Electrica",
+      "ancho": 2.6,
+      "alto": 2.6,
+      "poligono": false
+    },
+    {
+      "nombre": "DC PAREDILLA",
+      "ancho": 4.1,
+      "alto": 0.25,
+      "poligono": false
+    },
+    {
+      "nombre": "TIGIS",
+      "ancho": 1.8,
+      "alto": 1.2,
+      "poligono": false
+    }
+  ],
+  "torre_equipos": [
+    {
+      "id": "rfA",
+      "tipo": "rf",
+      "pata": "A",
+      "nombre": "RF",
+      "altura": 40.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfB",
+      "tipo": "rf",
+      "pata": "B",
+      "nombre": "RF",
+      "altura": 40.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfC",
+      "tipo": "rf",
+      "pata": "C",
+      "nombre": "RF",
+      "altura": 40.0,
+      "en_punta": true
+    },
+    {
+      "id": "te5",
+      "tipo": "mw",
+      "pata": "B",
+      "nombre": "0.6 M-TIGO",
+      "altura": 33.0
+    },
+    {
+      "id": "te5",
+      "tipo": "mw",
+      "pata": "A",
+      "nombre": "0.6-CWP",
+      "altura": 35.0
+    }
+  ],
+  "dudas": [
+    {
+      "id": "clave",
+      "tipo": "texto",
+      "pregunta": "Clave / ID del sitio",
+      "detalle": "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PA-CH-1067"
+      }
+    },
+    {
+      "id": "sitio",
+      "tipo": "texto",
+      "pregunta": "Nombre del sitio",
+      "detalle": "Va en el cajetín.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "MANACA SEVIL-A"
+      }
+    },
+    {
+      "id": "ancho",
+      "tipo": "numero",
+      "pregunta": "Ancho del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 15,
+        "nota": ""
+      }
+    },
+    {
+      "id": "fondo",
+      "tipo": "numero",
+      "pregunta": "Fondo del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 15,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre",
+      "tipo": "opciones",
+      "pregunta": "Tipo de torre",
+      "detalle": "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base",
+      "tipo": "numero",
+      "pregunta": "Base de la torre (m)",
+      "detalle": "Lado en planta (o diámetro aproximado si es monopolo).",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 3.4,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura",
+      "tipo": "numero",
+      "pregunta": "Altura de la torre (m)",
+      "detalle": "La punta no se acota en elevación.",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 40,
+        "nota": ""
+      }
+    }
+  ],
+  "id": "f786bb5484d2",
+  "archivo": "WhatsApp Image 2026-11-30 at 4.01.54 PM.jpeg",
+  "piezas": [
+    {
+      "id": "eq0",
+      "nombre": "CWP",
+      "forma": "rect",
+      "x": 8.869,
+      "y": 2.069,
+      "w": 1.7,
+      "h": 2.8,
+      "ang": 40.0,
+      "hijos": []
+    },
+    {
+      "id": "eq1",
+      "nombre": "Planta Electrica",
+      "forma": "rect",
+      "x": 10.069,
+      "y": 3.68,
+      "w": 2.6,
+      "h": 2.6,
+      "ang": 40.0,
+      "hijos": []
+    },
+    {
+      "id": "eq2",
+      "nombre": "DC PAREDILLA",
+      "forma": "rect",
+      "x": 5.881,
+      "y": 0.079,
+      "w": 4.1,
+      "h": 0.25,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq3",
+      "nombre": "TIGIS",
+      "forma": "rect",
+      "x": 3.861,
+      "y": 6.182,
+      "w": 1.8,
+      "h": 1.2,
+      "ang": 298.56,
+      "hijos": []
+    },
+    {
+      "id": "torre",
+      "nombre": "TORRE",
+      "forma": "torre",
+      "lado": 3.4,
+      "tipo_torre": "autosoportada",
+      "x": 4.8,
+      "y": 5.756,
+      "w": 3.4000000000000004,
+      "h": 2.9444863728670914,
+      "ang": 180.0,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          3.4000000000000004,
+          0.0
+        ],
+        [
+          1.700000000000001,
+          2.9444863728670914
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    }
+  ],
+  "rf_punta_listo": true,
+  "puerta": {
+    "lado": "sur",
+    "desde": 12.0,
+    "ancho": 1.2
+  }
+}
