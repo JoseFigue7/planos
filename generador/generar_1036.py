@@ -16,7 +16,7 @@ from resolver import cerrar_cadena, escrita, estimar_con_proporcion
 SALIDA = Path(__file__).resolve().parents[1] / "salida"
 
 CAJETIN_COMUN = [
-    ("PROYECTO", "TERCERA RONDA"),
+    ("PROYECTO", "SEGUNDA RONDA"),
     ("NOMBRE", "PTI MANTENIMIENTO"),
     ("DIRECCION", "ORILLAS DEL RIO"),
     ("CLAVE PROYECTO", "PTI"),

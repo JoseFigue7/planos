@@ -1,0 +1,274 @@
+{
+  "modo": "preguntas",
+  "cajetin": {
+    "proyecto": "SEGUNDA RONDA",
+    "nombre": "PTI MANTENIMIENTO",
+    "direccion": "ORILLAS DEL RIO",
+    "clave_proyecto": "PTI",
+    "sitio": "LOS ALGARROBO A.",
+    "acotacion": "MTS",
+    "reviso": "DAVID ABREGO",
+    "aprobo": "JUAN FIGUEROA",
+    "dibujo": "JOSE FIGUEROA",
+    "fecha": "NOVIEMBRE 2026",
+    "clave": "PA-CH-1069"
+  },
+  "lectura": {},
+  "equipos": [
+    {
+      "nombre": "Planta Eléctrica",
+      "ancho": 2.6,
+      "alto": 5.0,
+      "poligono": false
+    },
+    {
+      "nombre": "CWP",
+      "ancho": 2.0,
+      "alto": 1.0,
+      "poligono": false
+    },
+    {
+      "nombre": "Paredilla",
+      "ancho": 2.0,
+      "alto": 0.25,
+      "poligono": false
+    },
+    {
+      "nombre": "Vacío",
+      "ancho": 1.1,
+      "alto": 1.1,
+      "poligono": false
+    },
+    {
+      "nombre": "CWP",
+      "ancho": 2.8,
+      "alto": 1.8,
+      "poligono": false
+    }
+  ],
+  "torre_equipos": [
+    {
+      "id": "rfA",
+      "tipo": "rf",
+      "pata": "A",
+      "nombre": "RF",
+      "altura": 50.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfB",
+      "tipo": "rf",
+      "pata": "B",
+      "nombre": "RF",
+      "altura": 50.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfC",
+      "tipo": "rf",
+      "pata": "C",
+      "nombre": "RF",
+      "altura": 50.0,
+      "en_punta": true
+    }
+  ],
+  "dudas": [
+    {
+      "id": "clave",
+      "tipo": "texto",
+      "pregunta": "Clave / ID del sitio",
+      "detalle": "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PA-CH-1069"
+      }
+    },
+    {
+      "id": "sitio",
+      "tipo": "texto",
+      "pregunta": "Nombre del sitio",
+      "detalle": "Va en el cajetín.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "LOS ALGARROBO A."
+      }
+    },
+    {
+      "id": "ancho",
+      "tipo": "numero",
+      "pregunta": "Ancho del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 10,
+        "nota": ""
+      }
+    },
+    {
+      "id": "fondo",
+      "tipo": "numero",
+      "pregunta": "Fondo del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 12.5,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre",
+      "tipo": "opciones",
+      "pregunta": "Tipo de torre",
+      "detalle": "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base",
+      "tipo": "numero",
+      "pregunta": "Base de la torre (m)",
+      "detalle": "Lado en planta (o diámetro aproximado si es monopolo).",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 3.4,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura",
+      "tipo": "numero",
+      "pregunta": "Altura de la torre (m)",
+      "detalle": "La punta no se acota en elevación.",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 50,
+        "nota": ""
+      }
+    }
+  ],
+  "id": "445ab807bb1c",
+  "archivo": "WhatsApp Image 2026-11-24 at 7.10.31 AM.jpeg",
+  "piezas": [
+    {
+      "id": "eq0",
+      "nombre": "Planta Eléctrica",
+      "forma": "rect",
+      "x": 1.0,
+      "y": 1.3,
+      "w": 2.6,
+      "h": 5.0,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq1",
+      "nombre": "CWP",
+      "forma": "rect",
+      "x": 4.196,
+      "y": 0.0,
+      "w": 2.0,
+      "h": 1.0,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq2",
+      "nombre": "Paredilla",
+      "forma": "rect",
+      "x": 8.0,
+      "y": 0.0,
+      "w": 2.0,
+      "h": 0.25,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq3",
+      "nombre": "Vacío",
+      "forma": "rect",
+      "x": 1.396,
+      "y": 8.6,
+      "w": 1.1,
+      "h": 1.1,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq4",
+      "nombre": "CWP",
+      "forma": "rect",
+      "x": 0.2,
+      "y": 10.377,
+      "w": 2.8,
+      "h": 1.8,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "torre",
+      "nombre": "TORRE",
+      "forma": "torre",
+      "lado": 3.4,
+      "tipo_torre": "autosoportada",
+      "x": 4.8,
+      "y": 7.556,
+      "w": 3.4000000000000004,
+      "h": 2.9444863728670914,
+      "ang": 0.0,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          3.4000000000000004,
+          0.0
+        ],
+        [
+          1.7000000000000002,
+          2.9444863728670914
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    }
+  ],
+  "rf_punta_listo": true,
+  "puerta": {
+    "lado": "sur",
+    "desde": 6.5,
+    "ancho": 1.2
+  },
+  "pdf": {
+    "planta": "PA-CH-1069-PLANTA.pdf",
+    "elevacion": "PA-CH-1069-ELEVACION.pdf",
+    "planta_dxf": "PA-CH-1069-PLANTA.dxf",
+    "elevacion_dxf": "PA-CH-1069-ELEVACION.dxf",
+    "sitio": "PA-CH-1069"
+  }
+}

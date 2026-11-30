@@ -1,0 +1,11 @@
+{
+  "clave": "PA-CH-1071",
+  "archivo_origen": "WhatsApp Image 2026-11-28 at 9.23.18 PM.jpeg",
+  "sesion_id": "4504d43e7b95",
+  "salidas": {
+    "planta": "PA-CH-1071-PLANTA.pdf",
+    "elevacion": "PA-CH-1071-ELEVACION.pdf",
+    "planta_dxf": "PA-CH-1071-PLANTA.dxf",
+    "elevacion_dxf": "PA-CH-1071-ELEVACION.dxf"
+  }
+}

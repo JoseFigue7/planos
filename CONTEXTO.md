@@ -40,7 +40,7 @@ python -m venv .venv
 | `generador/dibujar.py` | Motor `Trazo` → PDF / DXF |
 | `generador/resolver.py` | **Prototipo** reglas de cotas (CLI) |
 | `generador/generar_1036.py` | **Prototipo** batch PA-CH-1036 |
-| `sitios/<clave>/` | Persistencia local por sitio (gitignored) |
+| `sitios/<clave>/` | Sitios guardados; viajan en el repositorio |
 | `app/sesiones/` | Sesiones de trabajo (gitignored) |
 | `AGENTS.md` | Resumen corto para agentes |
 | `CONTEXTO.md` | Este documento |
@@ -122,7 +122,7 @@ Desde el dashboard: Editar reabre la sesión; se pueden cambiar datos (incluida 
 - UI y mensajes en español.
 - No inventar repartos de cotas ambiguas.
 - Al cambiar geometría fuerte (predio / base / tipo torre), se vacían piezas para rearmar al acomodar.
-- No commitear `sitios/`, `app/sesiones/`, `.venv/`, croquis locales, `TORRES.dwg`.
+- No commitear `app/sesiones/`, `.venv/`, croquis sueltos ni `TORRES.dwg`. `sitios/` sí va en el repositorio.
 
 ## Historial útil de decisiones UX
 

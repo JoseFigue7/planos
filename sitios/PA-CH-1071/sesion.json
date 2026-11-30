@@ -1,0 +1,264 @@
+{
+  "modo": "preguntas",
+  "cajetin": {
+    "proyecto": "SEGUNDA RONDA",
+    "nombre": "PTI MANTENIMIENTO",
+    "direccion": "ORILLAS DEL RIO",
+    "clave_proyecto": "PTI",
+    "sitio": "SAN ANDRES A",
+    "acotacion": "MTS",
+    "reviso": "DAVID ABREGO",
+    "aprobo": "JUAN FIGUEROA",
+    "dibujo": "JOSE FIGUEROA",
+    "fecha": "NOVIEMBRE 2026",
+    "clave": "PA-CH-1071"
+  },
+  "lectura": {},
+  "equipos": [
+    {
+      "nombre": "Planta Eléctrica",
+      "ancho": 5.7,
+      "alto": 4.4,
+      "poligono": false
+    },
+    {
+      "nombre": "Garita Seguridad",
+      "ancho": 2.2,
+      "alto": 2.2,
+      "poligono": false
+    },
+    {
+      "nombre": "Shelter CWP",
+      "ancho": 9.0,
+      "alto": 7.2,
+      "poligono": false
+    },
+    {
+      "nombre": "TX & GAB DAT",
+      "ancho": 3.8,
+      "alto": 3.8,
+      "poligono": false
+    }
+  ],
+  "torre_equipos": [
+    {
+      "id": "rfA",
+      "tipo": "rf",
+      "pata": "A",
+      "nombre": "RF",
+      "altura": 45.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfB",
+      "tipo": "rf",
+      "pata": "B",
+      "nombre": "RF",
+      "altura": 45.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfC",
+      "tipo": "rf",
+      "pata": "C",
+      "nombre": "RF",
+      "altura": 45.0,
+      "en_punta": true
+    },
+    {
+      "id": "te4",
+      "tipo": "mw",
+      "pata": "B",
+      "nombre": "1.2",
+      "altura": 35.0
+    },
+    {
+      "id": "te5",
+      "tipo": "mw",
+      "pata": "C",
+      "nombre": "0.9",
+      "altura": 35.0
+    }
+  ],
+  "dudas": [
+    {
+      "id": "clave",
+      "tipo": "texto",
+      "pregunta": "Clave / ID del sitio",
+      "detalle": "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PA-CH-1071"
+      }
+    },
+    {
+      "id": "sitio",
+      "tipo": "texto",
+      "pregunta": "Nombre del sitio",
+      "detalle": "Va en el cajetín.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "SAN ANDRES A"
+      }
+    },
+    {
+      "id": "ancho",
+      "tipo": "numero",
+      "pregunta": "Ancho del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 26,
+        "nota": ""
+      }
+    },
+    {
+      "id": "fondo",
+      "tipo": "numero",
+      "pregunta": "Fondo del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 28,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre",
+      "tipo": "opciones",
+      "pregunta": "Tipo de torre",
+      "detalle": "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base",
+      "tipo": "numero",
+      "pregunta": "Base de la torre (m)",
+      "detalle": "Lado en planta (o diámetro aproximado si es monopolo).",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 5.3,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura",
+      "tipo": "numero",
+      "pregunta": "Altura de la torre (m)",
+      "detalle": "La punta no se acota en elevación.",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 45,
+        "nota": ""
+      }
+    }
+  ],
+  "id": "4504d43e7b95",
+  "archivo": "WhatsApp Image 2026-11-28 at 9.23.18 PM.jpeg",
+  "piezas": [
+    {
+      "id": "eq0",
+      "nombre": "Planta Eléctrica",
+      "forma": "rect",
+      "x": 14.3,
+      "y": 5.7,
+      "w": 5.7,
+      "h": 4.4,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq1",
+      "nombre": "Garita Seguridad",
+      "forma": "rect",
+      "x": 2.036,
+      "y": 13.787,
+      "w": 2.2,
+      "h": 2.2,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq2",
+      "nombre": "Shelter CWP",
+      "forma": "rect",
+      "x": 13.9,
+      "y": 11.7,
+      "w": 9.0,
+      "h": 7.2,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq3",
+      "nombre": "TX & GAB DAT",
+      "forma": "rect",
+      "x": 14.472,
+      "y": 21.5,
+      "w": 3.8,
+      "h": 3.8,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "torre",
+      "nombre": "TORRE",
+      "forma": "torre",
+      "lado": 5.3,
+      "tipo_torre": "autosoportada",
+      "x": 19.7,
+      "y": 22.41,
+      "w": 5.300000000000001,
+      "h": 4.589934640057525,
+      "ang": 0.0,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          5.300000000000001,
+          0.0
+        ],
+        [
+          2.650000000000002,
+          4.589934640057525
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    }
+  ],
+  "rf_punta_listo": true,
+  "puerta": {
+    "lado": "oeste",
+    "desde": 16.0,
+    "ancho": 3.4
+  }
+}
