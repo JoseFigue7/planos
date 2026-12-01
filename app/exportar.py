@@ -36,11 +36,12 @@ def archivar_sitio(sesion: dict, carpeta_sesion: Path, salidas: dict) -> Path:
         encoding="utf-8",
     )
     for nombre in salidas.values():
-        if not nombre:
+        if not nombre or not isinstance(nombre, str):
             continue
         origen = carpeta_sesion / nombre
-        if origen.is_file():
-            shutil.copy2(origen, destino / nombre)
+        destino_f = destino / nombre
+        if origen.is_file() and origen.resolve() != destino_f.resolve():
+            shutil.copy2(origen, destino_f)
     (destino / "meta.json").write_text(
         json.dumps(
             {
@@ -57,8 +58,11 @@ def archivar_sitio(sesion: dict, carpeta_sesion: Path, salidas: dict) -> Path:
     return destino
 
 
-def altura_torre(sesion: dict) -> float | None:
-    if sesion.get("modo") == "croquis":
+def altura_torre(sesion: dict, torre_id: str = "1") -> float | None:
+    tid = str(torre_id or "1")
+    if tid == "2":
+        valor = _valor(sesion, "torre_altura_2")
+    elif sesion.get("modo") == "croquis":
         valor = (sesion.get("lectura") or {}).get("torre_altura")
     else:
         valor = _valor(sesion, "torre_altura")
@@ -69,30 +73,82 @@ def altura_torre(sesion: dict) -> float | None:
     return altura if altura > 0 else None
 
 
+def listar_torres(sesion: dict) -> list[dict]:
+    """Una o dos torres del sitio, con sus equipos de elevación."""
+    from lectura import tiene_segunda_torre
+
+    def _tipo_base_altura(n: str) -> tuple[str, float, float] | None:
+        if n == "1":
+            if sesion.get("modo") == "croquis":
+                L = sesion.get("lectura") or {}
+                tipo = L.get("tipo_torre") or "autosoportada"
+                base, altura = L.get("torre_base"), L.get("torre_altura")
+            else:
+                tipo = _valor(sesion, "tipo_torre") or "autosoportada"
+                base, altura = _valor(sesion, "torre_base"), _valor(sesion, "torre_altura")
+        else:
+            if not tiene_segunda_torre(sesion):
+                return None
+            tipo = _valor(sesion, "tipo_torre_2") or "autosoportada"
+            base, altura = _valor(sesion, "torre_base_2"), _valor(sesion, "torre_altura_2")
+        try:
+            b, h = float(base), float(altura)
+        except (TypeError, ValueError):
+            return None
+        if b <= 0 or h <= 0:
+            return None
+        return str(tipo), b, h
+
+    torres = []
+    for n in ("1", "2"):
+        datos = _tipo_base_altura(n)
+        if not datos:
+            continue
+        tipo, base, altura = datos
+        equipos = [
+            e for e in (sesion.get("torre_equipos") or [])
+            if str(e.get("torre_id") or "1") == n
+        ]
+        torres.append({
+            "id": n,
+            "tipo": tipo,
+            "base": base,
+            "altura": altura,
+            "equipos": equipos,
+            "nombre": "TORRE 1" if n == "1" else "TORRE 2",
+        })
+    return torres
+
+
 def asegurar_rf_punta(sesion: dict) -> bool:
-    """Tres sectores RF, uno por pata, a la altura de la torre. Se pueden quitar o bajar."""
-    altura = altura_torre(sesion)
-    if not altura:
-        return False
+    """Tres sectores RF por torre (una pata cada uno) a la altura de esa torre."""
     cambio = False
     equipos = sesion.setdefault("torre_equipos", [])
-    if not sesion.get("rf_punta_listo"):
-        if not any(str(e.get("tipo") or "").lower() == "rf" for e in equipos):
-            for pata in ("A", "B", "C"):
-                equipos.append({
-                    "id": f"rf{pata}",
-                    "tipo": "rf",
-                    "pata": pata,
-                    "nombre": "RF",
-                    "altura": round(altura, 3),
-                    "en_punta": True,
-                })
-        sesion["rf_punta_listo"] = True
-        cambio = True
-    for equipo in equipos:
-        if equipo.get("en_punta") and abs(float(equipo.get("altura") or 0) - altura) > 0.01:
-            equipo["altura"] = round(altura, 3)
+    for torre in listar_torres(sesion):
+        n = torre["id"]
+        altura = torre["altura"]
+        flag = "rf_punta_listo" if n == "1" else "rf_punta_listo_2"
+        propios = [e for e in equipos if str(e.get("torre_id") or "1") == n]
+        if not sesion.get(flag):
+            if not any(str(e.get("tipo") or "").lower() == "rf" for e in propios):
+                for pata in ("A", "B", "C"):
+                    equipos.append({
+                        "id": f"t{n}-rf{pata}",
+                        "tipo": "rf",
+                        "pata": pata,
+                        "torre_id": n,
+                        "nombre": "RF",
+                        "altura": round(altura, 3),
+                        "en_punta": True,
+                    })
+            sesion[flag] = True
             cambio = True
+        for equipo in equipos:
+            if str(equipo.get("torre_id") or "1") != n:
+                continue
+            if equipo.get("en_punta") and abs(float(equipo.get("altura") or 0) - altura) > 0.01:
+                equipo["altura"] = round(altura, 3)
+                cambio = True
     return cambio
 
 
@@ -151,6 +207,63 @@ def listar_sitios() -> list[dict]:
     return salida
 
 
+def regenerar_sitio(carpeta: Path) -> dict:
+    """Vuelve a generar PDF/DXF de un sitio archivado y actualiza su sesión/meta."""
+    import tempfile
+
+    ses_p = carpeta / "sesion.json"
+    if not ses_p.is_file():
+        raise FileNotFoundError(carpeta.name)
+    sesion = json.loads(ses_p.read_text(encoding="utf-8"))
+    # Exporta a carpeta temporal: en Windows no se puede copy2 de un archivo sobre sí mismo.
+    with tempfile.TemporaryDirectory(prefix="planos-regen-") as tmp:
+        salidas = exportar(sesion, Path(tmp))
+    sesion["pdf"] = salidas
+    ses_p.write_text(json.dumps(sesion, ensure_ascii=False, indent=2), encoding="utf-8")
+    return salidas
+
+
+def regenerar_todos_sitios() -> dict:
+    """Regenera planta/elevación de todos los sitios en sitios/."""
+    SITIOS.mkdir(exist_ok=True)
+    ok: list[str] = []
+    errores: list[dict] = []
+    for carpeta in sorted(SITIOS.iterdir()):
+        if not carpeta.is_dir() or not (carpeta / "sesion.json").is_file():
+            continue
+        try:
+            regenerar_sitio(carpeta)
+            ok.append(carpeta.name)
+        except Exception as exc:  # noqa: BLE001 — un sitio no debe tumbar el lote
+            errores.append({"clave": carpeta.name, "error": str(exc)})
+    return {"ok": ok, "errores": errores}
+
+
+def zip_pdfs_sitios() -> bytes:
+    """ZIP con todos los PDF de sitios/<clave>/ (planta + elevaciones)."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    claves_pdf = ("planta", "elevacion", "elevacion_t2")
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for item in listar_sitios():
+            clave = item["clave"]
+            sal = item.get("salidas") or {}
+            for campo in claves_pdf:
+                nombre = sal.get(campo)
+                if not nombre:
+                    continue
+                ruta = SITIOS / clave / nombre
+                if ruta.is_file():
+                    zf.write(ruta, arcname=f"{clave}/{nombre}")
+            # Por si meta está desfasada: incluye cualquier PDF del folder.
+            if not any(sal.get(c) for c in claves_pdf):
+                for pdf in sorted((SITIOS / clave).glob("*.pdf")):
+                    zf.write(pdf, arcname=f"{clave}/{pdf.name}")
+    return buf.getvalue()
+
+
 def abrir_sitio(clave: str, sesiones_dir: Path) -> dict:
     """Restaura un sitio archivado como sesión editable."""
     origen = SITIOS / clave
@@ -186,35 +299,49 @@ def exportar(sesion: dict, carpeta: Path) -> dict:
     modelo["piezas"] = sesion["piezas"]
     modelo["puerta"] = sesion["puerta"]
     planta = _planta(modelo)
-    elev = _elevacion(modelo)
     nota = ""
     caj = _filas(sesion, "PLANTA", "RF-01", "SIN ESC.")
-    caj_e = _filas(sesion, "ELEVACION", "RF-02", "ESC:100/75")
     clave = _clave_archivo(sesion)
     ruta_p = carpeta / f"{clave}-PLANTA.pdf"
-    ruta_e = carpeta / f"{clave}-ELEVACION.pdf"
     ruta_dxf_p = carpeta / f"{clave}-PLANTA.dxf"
-    ruta_dxf_e = carpeta / f"{clave}-ELEVACION.dxf"
     titulo_p = "PLANO: DISTRIBUCION DE EQUIPOS EN PLANTA"
-    titulo_e = "PLANO: DISTRIBUCION DE EQUIPOS EN ELEVACION"
     guardar_pdf(planta, str(ruta_p), titulo_p, caj, nota)
     guardar_dxf(planta, str(ruta_dxf_p))
-    if modelo["torre_altura"]:
+    salidas = {
+        "planta": ruta_p.name,
+        "planta_dxf": ruta_dxf_p.name,
+        "elevacion": None,
+        "elevacion_dxf": None,
+        "elevacion_t2": None,
+        "elevacion_t2_dxf": None,
+    }
+    torres = listar_torres(sesion)
+    for i, torre in enumerate(torres):
+        m_t = {
+            "torre_base": torre["base"],
+            "torre_altura": torre["altura"],
+            "tipo_torre": torre["tipo"],
+            "torre_equipos": torre["equipos"],
+        }
+        elev = _elevacion(m_t)
+        sufijo = "" if i == 0 else "-T2"
+        lamina = "RF-02" if i == 0 else "RF-03"
+        titulo = "ELEVACION" if i == 0 else "ELEVACION TORRE 2"
+        caj_e = _filas(sesion, titulo, lamina, "ESC:100/75")
+        ruta_e = carpeta / f"{clave}-ELEVACION{sufijo}.pdf"
+        ruta_dxf_e = carpeta / f"{clave}-ELEVACION{sufijo}.dxf"
         guardar_pdf(
-            elev, str(ruta_e), titulo_e, caj_e,
-            "Cotas en metros. El dibujo sigue la altura real de la torre.",
+            elev, str(ruta_e), f"PLANO: DISTRIBUCION DE EQUIPOS EN {titulo}", caj_e,
+            f"{torre['nombre']}. Cotas en metros. El dibujo sigue la altura real de la torre.",
             exagerar_x=1 if elev.imagenes else 6,
         )
         guardar_dxf(elev, str(ruta_dxf_e))
-    else:
-        ruta_e = None
-        ruta_dxf_e = None
-    salidas = {
-        "planta": ruta_p.name,
-        "elevacion": ruta_e.name if ruta_e else None,
-        "planta_dxf": ruta_dxf_p.name,
-        "elevacion_dxf": ruta_dxf_e.name if ruta_dxf_e else None,
-    }
+        if i == 0:
+            salidas["elevacion"] = ruta_e.name
+            salidas["elevacion_dxf"] = ruta_dxf_e.name
+        else:
+            salidas["elevacion_t2"] = ruta_e.name
+            salidas["elevacion_t2_dxf"] = ruta_dxf_e.name
     sitio = archivar_sitio(sesion, carpeta, salidas)
     salidas["sitio"] = sitio.name
     return salidas
@@ -254,6 +381,8 @@ def _modelo(sesion: dict) -> dict:
                 que = _valor(sesion, origen + "_que") or "sin ubicar"
                 cifra = next(d["valor"] for d in sesion["dudas"] if d["id"] == origen)
                 notas.append(f"{cifra:.2f} m: {que}")
+        torres = listar_torres(sesion)
+        t1 = torres[0] if torres else None
         return {
             "ancho": L["predio"][0],
             "fondo": L["predio"][1],
@@ -265,16 +394,18 @@ def _modelo(sesion: dict) -> dict:
             "cuarto": L["cuarto"],
             "sep_paredilla": sep,
             "sep_torre": L["sep_torre"],
-            "torre_base": L["torre_base"],
-            "torre_altura": L["torre_altura"],
-            "tipo_torre": L.get("tipo_torre") or "autosoportada",
+            "torre_base": t1["base"] if t1 else L["torre_base"],
+            "torre_altura": t1["altura"] if t1 else L["torre_altura"],
+            "tipo_torre": (t1["tipo"] if t1 else L.get("tipo_torre")) or "autosoportada",
             "equipos": [],
-            "torre_equipos": list(sesion.get("torre_equipos") or []),
+            "torre_equipos": list((t1 or {}).get("equipos") or []),
+            "torres": torres,
             "notas": notas,
         }
     ancho = float(_valor(sesion, "ancho"))
     fondo = float(_valor(sesion, "fondo"))
-    tipo = _valor(sesion, "tipo_torre") or "autosoportada"
+    torres = listar_torres(sesion)
+    t1 = torres[0] if torres else None
     return {
         "ancho": ancho,
         "fondo": fondo,
@@ -286,11 +417,12 @@ def _modelo(sesion: dict) -> dict:
         "cuarto": None,
         "sep_paredilla": None,
         "sep_torre": None,
-        "torre_base": float(_valor(sesion, "torre_base")),
-        "torre_altura": float(_valor(sesion, "torre_altura")),
-        "tipo_torre": str(tipo),
+        "torre_base": t1["base"] if t1 else float(_valor(sesion, "torre_base") or 0),
+        "torre_altura": t1["altura"] if t1 else float(_valor(sesion, "torre_altura") or 0),
+        "tipo_torre": (t1["tipo"] if t1 else str(_valor(sesion, "tipo_torre") or "autosoportada")),
         "equipos": list(sesion.get("equipos") or []),
-        "torre_equipos": list(sesion.get("torre_equipos") or []),
+        "torre_equipos": list((t1 or {}).get("equipos") or []),
+        "torres": torres,
         "notas": [],
     }
 
@@ -338,9 +470,10 @@ def construir_piezas(sesion: dict) -> tuple[list, dict]:
         tipo = m.get("tipo_torre") or "autosoportada"
         if tipo == "autosoportada":
             verts = _triangulo((4.78, 3.78), (8.28, 2.74), (7.23, 6.64), m["torre_base"])
-            piezas.append(_torre_pieza(verts, m["torre_base"], tipo=tipo))
+            piezas.append(_torre_pieza(verts, m["torre_base"], tipo=tipo, pieza_id="torre", torre_id="1"))
         else:
-            piezas.append(_torre_por_tipo(tipo, m["torre_base"], (4.78, 3.78)))
+            piezas.append(_torre_por_tipo(tipo, m["torre_base"], (4.78, 3.78), pieza_id="torre", torre_id="1"))
+            verts = [(4.78, 3.78), (4.78 + m["torre_base"], 3.78), (4.78 + m["torre_base"] / 2, 3.78 + m["torre_base"])]
         ca, cf = m["cuarto"]
         oeste = min(verts, key=lambda p: p[0])
         cx = max(0.15, oeste[0] - m["sep_torre"] - ca)
@@ -360,10 +493,25 @@ def construir_piezas(sesion: dict) -> tuple[list, dict]:
             pieza["x"], pieza["y"] = 0.4, y
             piezas.append(pieza)
             y += pieza["h"] + 0.35
-        if m["torre_base"]:
-            lado = m["torre_base"]
-            origen = (max(0.5, ancho - lado - 0.6), 0.6)
-            piezas.append(_torre_por_tipo(m.get("tipo_torre") or "autosoportada", lado, origen))
+        torres = m.get("torres") or []
+        if not torres and m.get("torre_base"):
+            torres = [{
+                "id": "1", "tipo": m.get("tipo_torre") or "autosoportada",
+                "base": m["torre_base"], "altura": m.get("torre_altura"),
+            }]
+        orígenes = [
+            (max(0.5, ancho - (torres[0]["base"] if torres else 3) - 0.6), 0.6),
+            (0.5, 0.6),
+        ]
+        for i, torre in enumerate(torres[:2]):
+            lado = float(torre["base"])
+            origen = orígenes[i] if i < len(orígenes) else (0.5 + i * (lado + 0.8), 0.6)
+            pid = "torre" if torre["id"] == "1" else "torre2"
+            nombre = "TORRE" if torre["id"] == "1" else "TORRE 2"
+            piezas.append(_torre_por_tipo(
+                torre.get("tipo") or "autosoportada", lado, origen,
+                pieza_id=pid, torre_id=str(torre["id"]), nombre=nombre,
+            ))
     for pieza in piezas:
         pieza["x"] = _clamp(pieza["x"], 0, max(0, ancho - pieza["w"]))
         pieza["y"] = _clamp(pieza["y"], 0, max(0, alto - pieza["h"]))
@@ -408,32 +556,37 @@ def _poligono_desde_aristas(aristas: list[float]) -> list[tuple[float, float]]:
     return verts
 
 
-def _torre_por_tipo(tipo: str, lado: float, origen: tuple[float, float]) -> dict:
+def _torre_por_tipo(
+    tipo: str, lado: float, origen: tuple[float, float],
+    pieza_id: str = "torre", torre_id: str = "1", nombre: str | None = None,
+) -> dict:
     if tipo == "monopolo":
-        return _monopolo_pieza(origen, lado)
+        return _monopolo_pieza(origen, lado, pieza_id=pieza_id, torre_id=torre_id, nombre=nombre)
     verts = _triangulo(
         origen,
         (origen[0] + lado, origen[1]),
         (origen[0] + lado / 2, origen[1] + lado * (3 ** 0.5) / 2),
         lado,
     )
-    pieza = _torre_pieza(verts, lado, tipo=tipo)
+    pieza = _torre_pieza(verts, lado, tipo=tipo, pieza_id=pieza_id, torre_id=torre_id, nombre=nombre)
     if tipo == "arriostrada":
         pieza["anclajes"] = _anclajes_locales(pieza["verts"], 2.0)
     return pieza
 
 
-def _monopolo_pieza(origen: tuple[float, float], diametro: float) -> dict:
+def _monopolo_pieza(
+    origen: tuple[float, float], diametro: float,
+    pieza_id: str = "torre", torre_id: str = "1", nombre: str | None = None,
+) -> dict:
     import math
     r = diametro / 2
-    cx, cy = origen[0] + r, origen[1] + r
     verts = []
     for i in range(12):
         a = 2 * math.pi * i / 12
         verts.append([r + r * math.cos(a), r + r * math.sin(a)])
     return {
-        "id": "torre", "nombre": "MONOPOLO", "forma": "monopolo", "lado": diametro,
-        "tipo_torre": "monopolo",
+        "id": pieza_id, "nombre": nombre or "MONOPOLO", "forma": "monopolo", "lado": diametro,
+        "tipo_torre": "monopolo", "torre_id": torre_id,
         "x": origen[0], "y": origen[1], "w": diametro, "h": diametro, "ang": 0,
         "verts": verts, "hijos": [], "anclajes": [],
     }
@@ -452,13 +605,16 @@ def _anclajes_locales(verts: list, dist: float) -> list[list[float]]:
     return out
 
 
-def _torre_pieza(verts, lado: float, tipo: str = "autosoportada") -> dict:
+def _torre_pieza(
+    verts, lado: float, tipo: str = "autosoportada",
+    pieza_id: str = "torre", torre_id: str = "1", nombre: str | None = None,
+) -> dict:
     xs = [p[0] for p in verts]
     ys = [p[1] for p in verts]
     x0, y0 = min(xs), min(ys)
     return {
-        "id": "torre", "nombre": "TORRE", "forma": "torre", "lado": lado,
-        "tipo_torre": tipo,
+        "id": pieza_id, "nombre": nombre or "TORRE", "forma": "torre", "lado": lado,
+        "tipo_torre": tipo, "torre_id": torre_id,
         "x": x0, "y": y0, "w": max(xs) - x0, "h": max(ys) - y0, "ang": 0,
         "verts": [[p[0] - x0, p[1] - y0] for p in verts],
         "hijos": [], "anclajes": [],
@@ -649,8 +805,9 @@ def _planta_piezas(m: dict) -> Trazo:
     t.cota_v(0, alto, ancho, ancho + 1.05, f"{alto:.2f}")
     for pieza in m["piezas"]:
         _dibujar_pieza(t, pieza)
+    ocupados_txt: list[tuple[float, float]] = []
     for pieza in m["piezas"]:
-        _claros(t, pieza, m["piezas"], ancho, alto)
+        _claros(t, pieza, m["piezas"], ancho, alto, ocupados_txt)
     for i, nota in enumerate(m["notas"]):
         t.texto(0.2, -0.45 - i * 0.35, nota, 0.22, "gris", "TEXTO")
     _norte(t, -1.4, 4.0)
@@ -757,7 +914,12 @@ def _punteada(t: Trazo, x1, y1, x2, y2) -> None:
         recorrido += paso + hueco
 
 
-def _claros(t: Trazo, pieza: dict, piezas: list, ancho: float, alto: float) -> None:
+def _claros(
+    t: Trazo, pieza: dict, piezas: list, ancho: float, alto: float,
+    ocupados: list[tuple[float, float]] | None = None,
+) -> None:
+    if ocupados is None:
+        ocupados = []
     for claro in _claros_de(pieza, piezas, ancho, alto).values():
         if claro["metros"] < 0.05 or claro["destino"] == "encima":
             continue
@@ -766,12 +928,17 @@ def _claros(t: Trazo, pieza: dict, piezas: list, ancho: float, alto: float) -> N
         _punteada(t, x1, y1, x2, y2)
         dx, dy = x2 - x1, y2 - y1
         largo = (dx * dx + dy * dy) ** 0.5 or 1
-        t.texto(
-            (x1 + x2) / 2 - dy / largo * 0.16,
-            (y1 + y2) / 2 + dx / largo * 0.16,
-            f"{claro['metros']:.2f}",
-            0.2, "gris", "COTA", centro=True,
-        )
+        nx, ny = -dy / largo, dx / largo
+        tx = (x1 + x2) / 2 + nx * 0.22
+        ty = (y1 + y2) / 2 + ny * 0.22
+        # Empuja un poco si otra cota ya está casi en el mismo sitio.
+        for _ in range(8):
+            if not any(abs(ox - tx) < 0.55 and abs(oy - ty) < 0.35 for ox, oy in ocupados):
+                break
+            tx += nx * 0.28
+            ty += ny * 0.28
+        ocupados.append((tx, ty))
+        t.texto(tx, ty, f"{claro['metros']:.2f}", 0.2, "gris", "COTA", centro=True)
 
 
 def _predio_con_puerta(t: Trazo, ancho: float, alto: float, puerta: dict) -> None:
@@ -980,6 +1147,22 @@ def _dibujar_accesorios_elev(
         if pata not in (izq, der):
             continue
         en_cara.append((acc, pata == der))
+    # Evita solape de leyendas cuando hay varias a la misma altura o muy cerca.
+    puestos: list[tuple[float, float, float]] = []  # x_txt, y_txt, alto_bloque
+
+    def _y_libre(x_txt: float, y_nom: float, bloque: float) -> float:
+        yy = y_nom
+        paso = bloque * 1.25
+        for _ in range(16):
+            if not any(
+                abs(px - x_txt) < 3.2 and abs(py - yy) < (bloque + pb) * 0.55
+                for px, py, pb in puestos
+            ):
+                break
+            yy -= paso
+        puestos.append((x_txt, yy, bloque))
+        return yy
+
     for acc, derecha in en_cara:
         tipo = (acc.get("tipo") or "rf").lower()
         alt = float(acc.get("altura") or 0)
@@ -1001,8 +1184,9 @@ def _dibujar_accesorios_elev(
             x_txt = ancla_x + 2.8
         else:
             x_txt = ancla_x - 2.8 - ancho
-        t.texto(x_txt, yy + 0.2, etiqueta, alto_txt, "azul", "TEXTO")
-        t.texto(x_txt, yy - 0.28, linea_h, alto_txt, "azul", "TEXTO")
+        y_nom = _y_libre(x_txt, yy + 0.2, alto_txt * 2.0)
+        t.texto(x_txt, y_nom, etiqueta, alto_txt, "azul", "TEXTO")
+        t.texto(x_txt, y_nom - 0.48, linea_h, alto_txt, "azul", "TEXTO")
 
 
 def _etiqueta_accesorio(tipo: str) -> str:

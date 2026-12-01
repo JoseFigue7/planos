@@ -52,15 +52,14 @@ Paths relativos al repo (`Path(__file__)`). No hardcodear `C:\Planos`.
 1. **Inicio:** dashboard de sitios en `sitios/` + subir croquis (imagen/PDF).
 2. **Datos (editables siempre):** formulario con Tab; un botón Enviar / Guardar cambios.
    Orden lógico: clave → nombre sitio → ancho/fondo predio → tipo torre → base → altura.
-3. **Torre:** siempre hay torre. Tipos:
-   - `autosoportada` (triangular)
-   - `monopolo` (poste)
-   - `arriostrada` (triangular + anclajes de referencia a 2 m)
+3. **Torre:** siempre hay al menos una. Opcional: **segunda torre** (mismo sitio → dos elevaciones).
+   Tipos: `autosoportada`, `monopolo`, `arriostrada` (anclajes a 2 m).
 4. **Equipos en predio:** rectángulo (ancho×largo) o polígono (check + lista de aristas en m).
-5. **Equipos en torre:** MW (microonda), RF (sector), soporte vacío — cada uno con **altura** y **pata A/B/C**.
+5. **Equipos en torre:** MW / RF / soporte vacío — **torre 1 o 2**, altura y pata A/B/C.
 6. **Ubicar:** arrastrar piezas, giro con snap a 0/90/180/270 (±10°), vértices de polígono libres; al soltar se miden aristas reales.
 7. **Puerta:** ≤ 1.5 m = un ala; > 1.5 m = **portón de doble ala hacia afuera**.
-8. **Exportar:** PDF + DXF de planta y elevación; copia en `sitios/<clave>/` para reeditar desde el dashboard.
+8. **Exportar:** PDF + DXF de planta y elevación(es); copia en `sitios/<clave>/`.
+   Elevaciones: `{clave}-ELEVACION` (torre 1) y `{clave}-ELEVACION-T2` (torre 2).
 
 ## Elevación
 

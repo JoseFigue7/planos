@@ -56,10 +56,14 @@ def elevacion_con_fotos(m: dict) -> Trazo | None:
     centros = [ancho_graf * 0.55, ancho_graf * 0.55 + ancho_graf + separacion]
     pares = (("A", "B"), ("B", "C"))
     for centro, (izq, der) in zip(centros, pares):
+        etiquetas = _AntiSolape(h)
         _poner_torre(t, cara, centro, h)
         _cotas_torre(t, cara, centro, h, base, izq, der)
         if avion_alt is not None and (MATERIAL / "avionRF.png").is_file():
-            _poner_avion(t, cara, centro, h, avion_alt, equipo_m["avion"], _nombre_avion(accesorios, omitir))
+            _poner_avion(
+                t, cara, centro, h, avion_alt, equipo_m["avion"],
+                _nombre_avion(accesorios, omitir), etiquetas,
+            )
         for acc in accesorios:
             if acc.get("id") in omitir:
                 continue
@@ -70,8 +74,29 @@ def elevacion_con_fotos(m: dict) -> Trazo | None:
                 lado = "der"
             else:
                 continue
-            _poner_equipo(t, cara, centro, h, acc, lado, equipo_m)
+            _poner_equipo(t, cara, centro, h, acc, lado, equipo_m, etiquetas)
     return t
+
+
+class _AntiSolape:
+    """Desplaza levemente etiquetas cercanas para que no se pisen."""
+
+    def __init__(self, altura_torre: float):
+        self.altura = altura_torre
+        self.puestos: list[tuple[float, float, float]] = []  # x, y_centro, alto_bloque
+
+    def y_libre(self, x: float, y: float, alto_bloque: float) -> float:
+        paso = alto_bloque * 1.35
+        yy = y
+        for _ in range(16):
+            if not any(
+                abs(px - x) < self.altura * 0.35 and abs(py - yy) < (alto_bloque + ph) * 0.55
+                for px, py, ph in self.puestos
+            ):
+                break
+            yy -= paso
+        self.puestos.append((x, yy, alto_bloque))
+        return yy
 
 
 class _Cara:
@@ -284,17 +309,25 @@ def _cotas_torre(t: Trazo, cara: _Cara, centro: float, altura: float, base: floa
     t.cota_v(0, altura, borde + altura * 0.015, borde + altura * 0.05, f"{altura:.2f}")
 
 
-def _poner_avion(t: Trazo, cara: _Cara, centro: float, altura: float, alt: float, s: float, etiqueta: str) -> None:
+def _poner_avion(
+    t: Trazo, cara: _Cara, centro: float, altura: float, alt: float, s: float,
+    etiqueta: str, anti: _AntiSolape | None = None,
+) -> None:
     im = Image.open(MATERIAL / "avionRF.png")
     w, h = im.size
     ax = (AVION_CENTROS[0] + AVION_CENTROS[2]) / 2
     ay = AVION_PANEL_CENTRO_Y
     _imagen_anclada(t, MATERIAL / "avionRF.png", w, h, ax, ay, centro, alt, s, False)
     derecha = centro + (w - ax) * s
-    _etiqueta_equipo(t, _x_etiqueta(derecha, True, etiqueta, alt, altura), alt, etiqueta, altura)
+    _etiqueta_equipo(
+        t, _x_etiqueta(derecha, True, etiqueta, alt, altura), alt, etiqueta, altura, anti,
+    )
 
 
-def _poner_equipo(t: Trazo, cara: _Cara, centro: float, altura: float, acc: dict, lado: str, equipo_m: dict) -> None:
+def _poner_equipo(
+    t: Trazo, cara: _Cara, centro: float, altura: float, acc: dict, lado: str,
+    equipo_m: dict, anti: _AntiSolape | None = None,
+) -> None:
     tipo = str(acc.get("tipo") or "rf").lower()
     alt = float(acc.get("altura") or 0)
     if alt <= 0:
@@ -322,7 +355,9 @@ def _poner_equipo(t: Trazo, cara: _Cara, centro: float, altura: float, acc: dict
     _imagen_anclada(t, MATERIAL / nombre, w, h_px, ancla[0], ancla[1], mx, alt, s, voltear)
     borde = (mx - ax * s) if voltear else (mx + (w - ax) * s)
     etiqueta = str(acc.get("nombre") or tipo.upper())
-    _etiqueta_equipo(t, _x_etiqueta(borde, not voltear, etiqueta, alt, altura), alt, etiqueta, altura)
+    _etiqueta_equipo(
+        t, _x_etiqueta(borde, not voltear, etiqueta, alt, altura), alt, etiqueta, altura, anti,
+    )
 
 
 def _imagen_anclada(t, ruta, w, h, ax, ay, mx, my, s, voltear):
@@ -333,11 +368,16 @@ def _imagen_anclada(t, ruta, w, h, ax, ay, mx, my, s, voltear):
     t.imagen(ruta, x, y, w * s, h * s, voltear)
 
 
-def _etiqueta_equipo(t: Trazo, x: float, alt: float, texto: str, altura_torre: float) -> None:
+def _etiqueta_equipo(
+    t: Trazo, x: float, alt: float, texto: str, altura_torre: float,
+    anti: _AntiSolape | None = None,
+) -> None:
     """Etiqueta junto al equipo: el nombre y, debajo, h=metros. Sin cota."""
     alto = max(0.30, altura_torre * 0.015)
-    t.texto(x, alt + alto * 0.45, str(texto), alto, "azul", "TEXTO")
-    t.texto(x, alt - alto * 1.15, f"h={alt:.2f}", alto, "azul", "TEXTO")
+    bloque = alto * 2.0
+    yy = anti.y_libre(x, alt, bloque) if anti else alt
+    t.texto(x, yy + alto * 0.45, str(texto), alto, "azul", "TEXTO")
+    t.texto(x, yy - alto * 1.15, f"h={alt:.2f}", alto, "azul", "TEXTO")
 
 
 def _x_etiqueta(borde: float, hacia_derecha: bool, texto: str, alt: float, altura_torre: float) -> float:

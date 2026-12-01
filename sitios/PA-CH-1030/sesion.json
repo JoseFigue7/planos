@@ -219,5 +219,14 @@
     "lado": "oeste",
     "desde": 1.2,
     "ancho": 1.0
+  },
+  "pdf": {
+    "planta": "PA-CH-1030-PLANTA.pdf",
+    "planta_dxf": "PA-CH-1030-PLANTA.dxf",
+    "elevacion": "PA-CH-1030-ELEVACION.pdf",
+    "elevacion_dxf": "PA-CH-1030-ELEVACION.dxf",
+    "elevacion_t2": null,
+    "elevacion_t2_dxf": null,
+    "sitio": "PA-CH-1030"
   }
 }

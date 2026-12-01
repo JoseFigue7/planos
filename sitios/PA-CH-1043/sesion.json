@@ -1,0 +1,437 @@
+{
+  "modo": "preguntas",
+  "cajetin": {
+    "proyecto": "SEGUNDA RONDA",
+    "nombre": "PTI MANTENIMIENTO",
+    "direccion": "ORILLAS DEL RIO",
+    "clave_proyecto": "PTI",
+    "sitio": "SANTA MARTA A.",
+    "acotacion": "MTS",
+    "reviso": "DAVID ABREGO",
+    "aprobo": "JUAN FIGUEROA",
+    "dibujo": "JOSE FIGUEROA",
+    "fecha": "NOVIEMBRE 2026",
+    "clave": "PA-CH-1043"
+  },
+  "lectura": {},
+  "equipos": [
+    {
+      "nombre": "CWP",
+      "ancho": 2.8,
+      "alto": 1.3,
+      "poligono": false,
+      "id": "eq1"
+    },
+    {
+      "nombre": "Shelter",
+      "ancho": 13.5,
+      "alto": 4.0,
+      "poligono": false,
+      "id": "eq2"
+    },
+    {
+      "nombre": "SHELTER",
+      "ancho": 8.5,
+      "alto": 5.4,
+      "poligono": false,
+      "id": "eq3"
+    },
+    {
+      "nombre": "Losa",
+      "ancho": 3.2,
+      "alto": 3.2,
+      "poligono": false,
+      "id": "eq4"
+    }
+  ],
+  "torre_equipos": [
+    {
+      "id": "rfA",
+      "tipo": "rf",
+      "pata": "A",
+      "nombre": "RF",
+      "altura": 50.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfB",
+      "tipo": "rf",
+      "pata": "B",
+      "nombre": "RF",
+      "altura": 50.0,
+      "en_punta": true
+    },
+    {
+      "id": "rfC",
+      "tipo": "rf",
+      "pata": "C",
+      "nombre": "RF",
+      "altura": 50.0,
+      "en_punta": true
+    },
+    {
+      "id": "te4",
+      "tipo": "mw",
+      "pata": "A",
+      "nombre": "0.3m",
+      "altura": 25.0
+    },
+    {
+      "id": "te5",
+      "tipo": "mw",
+      "pata": "A",
+      "nombre": "1.3m",
+      "altura": 26.0
+    },
+    {
+      "id": "te6",
+      "tipo": "mw",
+      "pata": "B",
+      "nombre": "1.6m",
+      "altura": 25.0
+    },
+    {
+      "id": "t1-te7",
+      "tipo": "mw",
+      "pata": "B",
+      "torre_id": "1",
+      "nombre": "0.3m",
+      "altura": 26.0
+    },
+    {
+      "id": "t1-te8",
+      "tipo": "mw",
+      "pata": "B",
+      "torre_id": "1",
+      "nombre": "0.3m",
+      "altura": 43.0
+    },
+    {
+      "id": "t1-te9",
+      "tipo": "mw",
+      "pata": "C",
+      "torre_id": "1",
+      "nombre": "1.2m",
+      "altura": 25.0
+    },
+    {
+      "id": "t1-te10",
+      "tipo": "mw",
+      "pata": "C",
+      "torre_id": "1",
+      "nombre": "3m",
+      "altura": 30.0
+    },
+    {
+      "id": "t1-te11",
+      "tipo": "mw",
+      "pata": "C",
+      "torre_id": "1",
+      "nombre": "0.3m",
+      "altura": 31.0
+    },
+    {
+      "id": "t1-te12",
+      "tipo": "mw",
+      "pata": "C",
+      "torre_id": "1",
+      "nombre": "1.8m",
+      "altura": 36.0
+    },
+    {
+      "id": "t1-te13",
+      "tipo": "mw",
+      "pata": "C",
+      "torre_id": "1",
+      "nombre": "MW",
+      "altura": 43.0
+    },
+    {
+      "id": "t2-te17",
+      "tipo": "mw",
+      "pata": "A",
+      "torre_id": "2",
+      "nombre": "0.9m",
+      "altura": 28.0
+    },
+    {
+      "id": "t2-te18",
+      "tipo": "mw",
+      "pata": "C",
+      "torre_id": "2",
+      "nombre": "3m",
+      "altura": 28.0
+    }
+  ],
+  "dudas": [
+    {
+      "id": "clave",
+      "tipo": "texto",
+      "pregunta": "Clave / ID del sitio",
+      "detalle": "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PA-CH-1043"
+      }
+    },
+    {
+      "id": "sitio",
+      "tipo": "texto",
+      "pregunta": "Nombre del sitio",
+      "detalle": "Va en el cajetín.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "SANTA MARTA A."
+      }
+    },
+    {
+      "id": "ancho",
+      "tipo": "numero",
+      "pregunta": "Ancho del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 20,
+        "nota": ""
+      }
+    },
+    {
+      "id": "fondo",
+      "tipo": "numero",
+      "pregunta": "Fondo del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 30,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre",
+      "tipo": "opciones",
+      "pregunta": "Tipo de torre",
+      "detalle": "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base",
+      "tipo": "numero",
+      "pregunta": "Base de la torre (m)",
+      "detalle": "Lado en planta (o diámetro aproximado si es monopolo).",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 4.2,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura",
+      "tipo": "numero",
+      "pregunta": "Altura de la torre (m)",
+      "detalle": "La punta no se acota en elevación.",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 50,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre_2",
+      "tipo": "opciones",
+      "pregunta": "Tipo de la segunda torre",
+      "detalle": "Misma lógica que la primera: autosoportada, monopolo o arriostrada.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base_2",
+      "tipo": "numero",
+      "pregunta": "Base de la segunda torre (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 3.3,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura_2",
+      "tipo": "numero",
+      "pregunta": "Altura de la segunda torre (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 30,
+        "nota": ""
+      }
+    }
+  ],
+  "id": "bf9d46018f51",
+  "archivo": "WhatsApp Image 2026-11-24 at 7.13.21 AM.jpeg",
+  "piezas": [
+    {
+      "id": "eq1",
+      "nombre": "CWP",
+      "forma": "rect",
+      "x": 10.8,
+      "y": 18.3,
+      "w": 2.8,
+      "h": 1.3,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq2",
+      "nombre": "Shelter",
+      "forma": "rect",
+      "x": 4.2,
+      "y": 10.0,
+      "w": 13.5,
+      "h": 4.0,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq3",
+      "nombre": "SHELTER",
+      "forma": "rect",
+      "x": 7.5,
+      "y": 20.9,
+      "w": 8.5,
+      "h": 5.4,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq4",
+      "nombre": "Losa",
+      "forma": "rect",
+      "x": 8.069,
+      "y": 4.2,
+      "w": 3.2,
+      "h": 3.2,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "torre",
+      "nombre": "TORRE",
+      "forma": "torre",
+      "lado": 4.2,
+      "tipo_torre": "autosoportada",
+      "torre_id": "1",
+      "x": 3.081,
+      "y": 15.281,
+      "w": 4.200000000000001,
+      "h": 3.6373066958946416,
+      "ang": 270.0,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          4.200000000000001,
+          0.0
+        ],
+        [
+          2.0999999999999996,
+          3.6373066958946416
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    },
+    {
+      "id": "torre2",
+      "nombre": "TORRE 2",
+      "forma": "torre",
+      "lado": 3.3,
+      "tipo_torre": "autosoportada",
+      "torre_id": "2",
+      "x": 11.543,
+      "y": 5.017,
+      "w": 3.3,
+      "h": 2.857883832488647,
+      "ang": 180.0,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          3.3,
+          0.0
+        ],
+        [
+          1.6500000000000004,
+          2.857883832488647
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    }
+  ],
+  "rf_punta_listo": true,
+  "puerta": {
+    "lado": "oeste",
+    "desde": 23.0,
+    "ancho": 3.7
+  },
+  "num_torres": 2,
+  "rf_punta_listo_2": true,
+  "pdf": {
+    "planta": "PA-CH-1043-PLANTA.pdf",
+    "planta_dxf": "PA-CH-1043-PLANTA.dxf",
+    "elevacion": "PA-CH-1043-ELEVACION.pdf",
+    "elevacion_dxf": "PA-CH-1043-ELEVACION.dxf",
+    "elevacion_t2": "PA-CH-1043-ELEVACION-T2.pdf",
+    "elevacion_t2_dxf": "PA-CH-1043-ELEVACION-T2.dxf",
+    "sitio": "PA-CH-1043"
+  }
+}

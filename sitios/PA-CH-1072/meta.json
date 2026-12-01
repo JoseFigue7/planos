@@ -1,0 +1,13 @@
+{
+  "clave": "PA-CH-1072",
+  "archivo_origen": "imagen_2026-11-28_092336504.png",
+  "sesion_id": "a42fdf3f5959",
+  "salidas": {
+    "planta": "PA-CH-1072-PLANTA.pdf",
+    "planta_dxf": "PA-CH-1072-PLANTA.dxf",
+    "elevacion": "PA-CH-1072-ELEVACION.pdf",
+    "elevacion_dxf": "PA-CH-1072-ELEVACION.dxf",
+    "elevacion_t2": null,
+    "elevacion_t2_dxf": null
+  }
+}

@@ -24,8 +24,18 @@ from exportar import (
     listar_sitios,
     mover_ubicacion,
     preparar_ubicacion,
+    regenerar_todos_sitios,
+    zip_pdfs_sitios,
 )
-from lectura import nueva_sesion, pendientes, responder, responder_lote
+from lectura import (
+    agregar_segunda_torre,
+    nueva_sesion,
+    pendientes,
+    quitar_segunda_torre,
+    responder,
+    responder_lote,
+    tiene_segunda_torre,
+)
 
 RAIZ = Path(__file__).resolve().parent
 SESIONES = RAIZ / "sesiones"
@@ -91,6 +101,7 @@ def _publico(sesion: dict) -> dict:
         "puerta": sesion.get("puerta"),
         "pendientes": len(pendientes(sesion)),
         "pdf": sesion.get("pdf"),
+        "num_torres": 2 if tiene_segunda_torre(sesion) else 1,
     }
 
 
@@ -106,10 +117,12 @@ class App(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(cuerpo)
 
-    def _bytes(self, codigo: int, data: bytes, tipo: str) -> None:
+    def _bytes(self, codigo: int, data: bytes, tipo: str, descarga: str | None = None) -> None:
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(data)))
+        if descarga:
+            self.send_header("Content-Disposition", f'attachment; filename="{descarga}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -133,6 +146,13 @@ class App(BaseHTTPRequestHandler):
             return
         if partes == ["api", "sitios"]:
             self._json(200, {"sitios": listar_sitios()})
+            return
+        if partes == ["api", "sitios", "pdfs.zip"]:
+            data = zip_pdfs_sitios()
+            if not data or len(data) < 64:
+                self._json(404, {"error": "No hay PDF para empaquetar."})
+                return
+            self._bytes(200, data, "application/zip", descarga="planos-todos-pdf.zip")
             return
         if len(partes) == 4 and partes[0] == "api" and partes[1] == "sitios" and partes[3] == "archivo":
             carpeta = (SITIOS / partes[2]).resolve()
@@ -184,6 +204,9 @@ class App(BaseHTTPRequestHandler):
             if partes == ["api", "subir"]:
                 self._subir(cuerpo)
                 return
+            if partes == ["api", "sitios", "regenerar"]:
+                self._json(200, regenerar_todos_sitios())
+                return
             if len(partes) == 3 and partes[0] == "api" and partes[1] == "sitios":
                 self._abrir_sitio(partes[2])
                 return
@@ -207,6 +230,9 @@ class App(BaseHTTPRequestHandler):
                 return
             if len(partes) == 5 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "torre_equipo":
                 self._torre_equipo_item(partes[2], partes[4], cuerpo)
+                return
+            if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "torre2":
+                self._torre2(partes[2], cuerpo)
                 return
             if len(partes) == 4 and partes[0] == "api" and partes[1] == "sesion" and partes[3] == "preparar":
                 self._preparar(partes[2])
@@ -321,6 +347,16 @@ class App(BaseHTTPRequestHandler):
         _guardar(carpeta, sesion)
         self._json(200, _publico(sesion))
 
+    def _torre2(self, sesion_id: str, cuerpo: bytes) -> None:
+        carpeta, sesion = _cargar(sesion_id)
+        data = json.loads(cuerpo.decode("utf-8")) if cuerpo else {}
+        if data.get("accion") == "quitar":
+            quitar_segunda_torre(sesion)
+        else:
+            agregar_segunda_torre(sesion)
+        _guardar(carpeta, sesion)
+        self._json(200, _publico(sesion))
+
     def _torre_equipo(self, sesion_id: str, cuerpo: bytes) -> None:
         carpeta, sesion = _cargar(sesion_id)
         data = json.loads(cuerpo.decode("utf-8"))
@@ -330,15 +366,21 @@ class App(BaseHTTPRequestHandler):
         pata = str(data.get("pata") or "A").upper().replace("PATA", "").strip()
         if pata not in ("A", "B", "C"):
             raise ValueError("La pata debe ser A, B o C.")
+        torre_id = str(data.get("torre_id") or "1")
+        if torre_id not in ("1", "2"):
+            raise ValueError("torre_id debe ser 1 o 2.")
+        if torre_id == "2" and not tiene_segunda_torre(sesion):
+            raise ValueError("Primero agrega la segunda torre.")
         altura = float(data["altura"])
         if altura <= 0:
             raise ValueError("La altura debe ser mayor que 0.")
         nombres = {"mw": "MW", "rf": "RF", "soporte": "SOP. VACIO"}
         sesion.setdefault("torre_equipos", [])
         sesion["torre_equipos"].append({
-            "id": f"te{len(sesion['torre_equipos']) + 1}",
+            "id": f"t{torre_id}-te{len(sesion['torre_equipos']) + 1}",
             "tipo": tipo,
             "pata": pata,
+            "torre_id": torre_id,
             "nombre": str(data.get("nombre") or nombres[tipo])[:24],
             "altura": altura,
         })
@@ -355,11 +397,12 @@ class App(BaseHTTPRequestHandler):
             altura = float(data["altura"])
             if altura <= 0:
                 raise ValueError("La altura debe ser mayor que 0.")
-            punta = altura_torre(sesion)
             encontrado = False
             for equipo in equipos:
                 if equipo.get("id") != equipo_id:
                     continue
+                tid = str(equipo.get("torre_id") or "1")
+                punta = altura_torre(sesion, tid)
                 equipo["altura"] = altura
                 equipo["en_punta"] = bool(punta and abs(altura - punta) < 0.05)
                 if data.get("nombre"):

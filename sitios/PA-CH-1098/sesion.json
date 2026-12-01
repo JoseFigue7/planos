@@ -1,0 +1,228 @@
+{
+  "modo": "preguntas",
+  "cajetin": {
+    "proyecto": "TERCERA RONDA",
+    "nombre": "PTI MANTENIMIENTO",
+    "direccion": "ORILLAS DEL RIO",
+    "clave_proyecto": "PTI",
+    "sitio": "Santa Rita Chiriquí",
+    "acotacion": "MTS",
+    "reviso": "DAVID ABREGO",
+    "aprobo": "JUAN FIGUEROA",
+    "dibujo": "JOSE FIGUEROA",
+    "fecha": "NOVIEMBRE 2026",
+    "clave": "PA-CH-1098"
+  },
+  "lectura": {},
+  "equipos": [
+    {
+      "nombre": "CWP",
+      "ancho": 2.0,
+      "alto": 1.0,
+      "poligono": false
+    },
+    {
+      "nombre": "Paredilla",
+      "ancho": 2.0,
+      "alto": 0.25,
+      "poligono": false
+    }
+  ],
+  "torre_equipos": [
+    {
+      "id": "te1",
+      "tipo": "rf",
+      "pata": "A",
+      "nombre": "RF",
+      "altura": 50.0
+    },
+    {
+      "id": "te2",
+      "tipo": "rf",
+      "pata": "B",
+      "nombre": "RF",
+      "altura": 50.0
+    },
+    {
+      "id": "te3",
+      "tipo": "rf",
+      "pata": "C",
+      "nombre": "RF",
+      "altura": 50.0
+    },
+    {
+      "id": "te4",
+      "tipo": "mw",
+      "pata": "B",
+      "nombre": "D= 1.2",
+      "altura": 48.0
+    }
+  ],
+  "dudas": [
+    {
+      "id": "clave",
+      "tipo": "texto",
+      "pregunta": "Clave / ID del sitio",
+      "detalle": "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PA-CH-1098"
+      }
+    },
+    {
+      "id": "sitio",
+      "tipo": "texto",
+      "pregunta": "Nombre del sitio",
+      "detalle": "Va en el cajetín.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "Santa Rita Chiriquí"
+      }
+    },
+    {
+      "id": "ancho",
+      "tipo": "numero",
+      "pregunta": "Ancho del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 10,
+        "nota": ""
+      }
+    },
+    {
+      "id": "fondo",
+      "tipo": "numero",
+      "pregunta": "Fondo del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 10,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre",
+      "tipo": "opciones",
+      "pregunta": "Tipo de torre",
+      "detalle": "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base",
+      "tipo": "numero",
+      "pregunta": "Base de la torre (m)",
+      "detalle": "Lado en planta (o diámetro aproximado si es monopolo).",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 4.5,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura",
+      "tipo": "numero",
+      "pregunta": "Altura de la torre (m)",
+      "detalle": "La punta no se acota en elevación.",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 50,
+        "nota": ""
+      }
+    }
+  ],
+  "id": "3c644825944b",
+  "archivo": "imagen_2026-11-28_090835977.png",
+  "piezas": [
+    {
+      "id": "eq0",
+      "nombre": "CWP",
+      "forma": "rect",
+      "x": 5.342,
+      "y": 2.859,
+      "w": 2.0,
+      "h": 1.0,
+      "ang": 36.43,
+      "hijos": []
+    },
+    {
+      "id": "eq1",
+      "nombre": "Paredilla",
+      "forma": "rect",
+      "x": 4.876,
+      "y": 0.0,
+      "w": 2.0,
+      "h": 0.25,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "torre",
+      "nombre": "TORRE",
+      "forma": "torre",
+      "lado": 4.5,
+      "tipo_torre": "autosoportada",
+      "x": 2.08,
+      "y": 3.829,
+      "w": 4.5,
+      "h": 3.8971143170299736,
+      "ang": 35.16,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          4.5,
+          0.0
+        ],
+        [
+          2.25,
+          3.8971143170299736
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    }
+  ],
+  "puerta": {
+    "lado": "sur",
+    "desde": 6.9,
+    "ancho": 3.1
+  },
+  "pdf": {
+    "planta": "PA-CH-1098-PLANTA.pdf",
+    "planta_dxf": "PA-CH-1098-PLANTA.dxf",
+    "elevacion": "PA-CH-1098-ELEVACION.pdf",
+    "elevacion_dxf": "PA-CH-1098-ELEVACION.dxf",
+    "elevacion_t2": null,
+    "elevacion_t2_dxf": null,
+    "sitio": "PA-CH-1098"
+  }
+}

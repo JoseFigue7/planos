@@ -1,0 +1,247 @@
+{
+  "modo": "preguntas",
+  "cajetin": {
+    "proyecto": "SEGUNDA RONDA",
+    "nombre": "PTI MANTENIMIENTO",
+    "direccion": "ORILLAS DEL RIO",
+    "clave_proyecto": "PTI",
+    "sitio": "PASO CANOAS",
+    "acotacion": "MTS",
+    "reviso": "DAVID ABREGO",
+    "aprobo": "JUAN FIGUEROA",
+    "dibujo": "JOSE FIGUEROA",
+    "fecha": "NOVIEMBRE 2026",
+    "clave": "PA-CH-1044"
+  },
+  "lectura": {},
+  "equipos": [
+    {
+      "nombre": "SHELTER / GENERADOR",
+      "ancho": 12.0,
+      "alto": 13.5,
+      "poligono": false,
+      "id": "eq0"
+    },
+    {
+      "nombre": "LOSA",
+      "ancho": 2.7,
+      "alto": 1.8,
+      "poligono": false,
+      "id": "eq1"
+    }
+  ],
+  "torre_equipos": [
+    {
+      "id": "t1-rfA",
+      "tipo": "rf",
+      "pata": "A",
+      "torre_id": "1",
+      "nombre": "RF",
+      "altura": 38.0,
+      "en_punta": false
+    },
+    {
+      "id": "t1-rfB",
+      "tipo": "rf",
+      "pata": "B",
+      "torre_id": "1",
+      "nombre": "RF",
+      "altura": 42.0,
+      "en_punta": true
+    },
+    {
+      "id": "t1-rfC",
+      "tipo": "rf",
+      "pata": "C",
+      "torre_id": "1",
+      "nombre": "RF",
+      "altura": 38.0,
+      "en_punta": false
+    },
+    {
+      "id": "t1-te4",
+      "tipo": "mw",
+      "pata": "B",
+      "torre_id": "1",
+      "nombre": "1.2m",
+      "altura": 41.0
+    },
+    {
+      "id": "t1-te5",
+      "tipo": "mw",
+      "pata": "A",
+      "torre_id": "1",
+      "nombre": "0.6m",
+      "altura": 28.0
+    }
+  ],
+  "dudas": [
+    {
+      "id": "clave",
+      "tipo": "texto",
+      "pregunta": "Clave / ID del sitio",
+      "detalle": "Ejemplo: PA-CH-1036. Va en el cajetín y en el nombre de archivos.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PA-CH-1044"
+      }
+    },
+    {
+      "id": "sitio",
+      "tipo": "texto",
+      "pregunta": "Nombre del sitio",
+      "detalle": "Va en el cajetín.",
+      "valor": null,
+      "respuesta": {
+        "accion": "texto",
+        "valor": null,
+        "nota": "PASO CANOAS"
+      }
+    },
+    {
+      "id": "ancho",
+      "tipo": "numero",
+      "pregunta": "Ancho del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 30,
+        "nota": ""
+      }
+    },
+    {
+      "id": "fondo",
+      "tipo": "numero",
+      "pregunta": "Fondo del predio (m)",
+      "detalle": "",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 34,
+        "nota": ""
+      }
+    },
+    {
+      "id": "tipo_torre",
+      "tipo": "opciones",
+      "pregunta": "Tipo de torre",
+      "detalle": "Todos los sitios llevan torre. Monopolo = poste. Arriostrada dibuja anclajes a 2 m.",
+      "opciones": [
+        {
+          "id": "autosoportada",
+          "label": "Autosoportada (triangular)"
+        },
+        {
+          "id": "monopolo",
+          "label": "Monopolo (poste)"
+        },
+        {
+          "id": "arriostrada",
+          "label": "Arriostrada (triangular + anclajes a 2 m)"
+        }
+      ],
+      "respuesta": {
+        "accion": "valor",
+        "valor": "autosoportada",
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_base",
+      "tipo": "numero",
+      "pregunta": "Base de la torre (m)",
+      "detalle": "Lado en planta (o diámetro aproximado si es monopolo).",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 7.6,
+        "nota": ""
+      }
+    },
+    {
+      "id": "torre_altura",
+      "tipo": "numero",
+      "pregunta": "Altura de la torre (m)",
+      "detalle": "La punta no se acota en elevación.",
+      "valor": null,
+      "respuesta": {
+        "accion": "valor",
+        "valor": 42,
+        "nota": ""
+      }
+    }
+  ],
+  "id": "cd61e0ad0579",
+  "archivo": "Captura de pantalla 2026-12-01 072547.png",
+  "piezas": [
+    {
+      "id": "eq0",
+      "nombre": "SHELTER / GENERADOR",
+      "forma": "rect",
+      "x": 8.3,
+      "y": 11.317,
+      "w": 12.0,
+      "h": 13.5,
+      "ang": 0.0,
+      "hijos": []
+    },
+    {
+      "id": "eq1",
+      "nombre": "LOSA",
+      "forma": "rect",
+      "x": 22.463,
+      "y": 9.285,
+      "w": 2.7,
+      "h": 1.8,
+      "ang": 31.43,
+      "hijos": []
+    },
+    {
+      "id": "torre",
+      "nombre": "TORRE",
+      "forma": "torre",
+      "lado": 7.6,
+      "tipo_torre": "autosoportada",
+      "torre_id": "1",
+      "x": 20.309,
+      "y": 3.809,
+      "w": 7.600000000000001,
+      "h": 6.581793068761733,
+      "ang": 90.0,
+      "verts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          7.600000000000001,
+          0.0
+        ],
+        [
+          3.8000000000000007,
+          6.581793068761733
+        ]
+      ],
+      "hijos": [],
+      "anclajes": []
+    }
+  ],
+  "rf_punta_listo": true,
+  "puerta": {
+    "lado": "oeste",
+    "desde": 2.0,
+    "ancho": 4.8
+  },
+  "pdf": {
+    "planta": "PA-CH-1044-PLANTA.pdf",
+    "planta_dxf": "PA-CH-1044-PLANTA.dxf",
+    "elevacion": "PA-CH-1044-ELEVACION.pdf",
+    "elevacion_dxf": "PA-CH-1044-ELEVACION.dxf",
+    "elevacion_t2": null,
+    "elevacion_t2_dxf": null,
+    "sitio": "PA-CH-1044"
+  }
+}

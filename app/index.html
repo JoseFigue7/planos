@@ -138,7 +138,7 @@
       nav.className = "ml-auto hidden items-center gap-1 md:flex";
       const orden = ["datos", "ubicar", "exportar"];
       const idx = orden.indexOf(activo);
-      const exportado = !!(sesion.pdf && (sesion.pdf.planta || sesion.pdf.elevacion));
+      const exportado = !!(sesion.pdf && (sesion.pdf.planta || sesion.pdf.elevacion || sesion.pdf.elevacion_t2));
       nav.querySelectorAll("[data-paso]").forEach((el) => {
         const i = orden.indexOf(el.dataset.paso);
         const on = el.dataset.paso === activo;
@@ -395,10 +395,21 @@
       cabeza.className = "mb-4 flex items-start justify-between gap-3";
       const titulos = document.createElement("div");
       titulos.append(ceja("Archivo"), h2, ayuda2);
+      const acciones = document.createElement("div");
+      acciones.className = "flex shrink-0 flex-col items-end gap-2";
       const cuenta = document.createElement("span");
       cuenta.className = "rounded-full bg-stone-100 px-2.5 py-1 font-mono text-xs text-stone-600";
       cuenta.textContent = String(sitios.length);
-      cabeza.append(titulos, cuenta);
+      acciones.appendChild(cuenta);
+      if (sitios.length) {
+        const zip = document.createElement("a");
+        zip.href = "/api/sitios/pdfs.zip";
+        zip.download = "planos-todos-pdf.zip";
+        zip.className = "inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-stone-500";
+        zip.append(icono("download", "h-3.5 w-3.5"), document.createTextNode("Descargar todos los PDF"));
+        acciones.appendChild(zip);
+      }
+      cabeza.append(titulos, acciones);
       dash.appendChild(cabeza);
       if (!sitios.length) {
         const vacio = document.createElement("div");
@@ -425,11 +436,19 @@
           const links = document.createElement("div");
           links.className = "mt-2 flex flex-wrap gap-1.5";
           const sal = s.salidas || {};
-          [["PDF", sal.planta], ["DXF", sal.planta_dxf]].forEach(([lab, nom]) => {
+          [
+            ["PDF planta", sal.planta],
+            ["DXF planta", sal.planta_dxf],
+            ["PDF elev. T1", sal.elevacion],
+            ["DXF elev. T1", sal.elevacion_dxf],
+            ["PDF elev. T2", sal.elevacion_t2],
+            ["DXF elev. T2", sal.elevacion_t2_dxf],
+          ].forEach(([lab, nom]) => {
             if (!nom) return;
             const a = document.createElement("a");
             a.className = "rounded-full border border-stone-200 bg-white px-2 py-0.5 text-xs font-semibold text-stone-600 hover:border-stone-400";
             a.href = "/api/sitios/" + encodeURIComponent(s.clave) + "/file/" + encodeURIComponent(nom);
+            a.download = nom;
             a.textContent = lab;
             links.appendChild(a);
           });
@@ -691,15 +710,60 @@
       return box;
     }
 
+    function panelSegundaTorre() {
+      const box = document.createElement("div");
+      box.className = "mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3";
+      const h = document.createElement("h2");
+      h.className = claseH2();
+      h.append(icono("radio-tower", "h-4 w-4"), document.createTextNode("Torres del sitio"));
+      box.appendChild(h);
+      const ayuda = document.createElement("p");
+      ayuda.className = "mb-3 text-sm text-stone-500";
+      ayuda.textContent = (sesion.num_torres || 1) > 1
+        ? "Hay dos torres. Cada una genera su propio PDF/DXF de elevación (…-ELEVACION y …-ELEVACION-T2)."
+        : "Puedes agregar una segunda torre. Se exportarán dos documentos de elevación.";
+      box.appendChild(ayuda);
+      if ((sesion.num_torres || 1) < 2) {
+        box.appendChild(boton("Agregar segunda torre", async () => {
+          const r = await fetch("/api/sesion/" + sesion.id + "/torre2", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accion: "agregar" }),
+          });
+          const data = await r.json();
+          if (!r.ok) { aviso(data.error || "No se pudo agregar."); return; }
+          sesion = data;
+          pintar({ mantener: true });
+        }, false, "plus"));
+      } else {
+        box.appendChild(boton("Quitar segunda torre", async () => {
+          if (!confirm("¿Quitar la segunda torre y sus equipos?")) return;
+          const r = await fetch("/api/sesion/" + sesion.id + "/torre2", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accion: "quitar" }),
+          });
+          const data = await r.json();
+          if (!r.ok) { aviso(data.error || "No se pudo quitar."); return; }
+          sesion = data;
+          pintar({ mantener: true });
+        }, "peligro", "trash-2"));
+      }
+      return box;
+    }
+
     function formularioTorreEquipos() {
       const box = document.createElement("div");
+      const hayDos = (sesion.num_torres || 1) > 1;
       const h = document.createElement("h2");
       h.className = claseH2();
       h.append(icono("radio-tower", "h-4 w-4"), document.createTextNode("En la torre (elevación)"));
       box.appendChild(h);
       const ayuda = document.createElement("p");
       ayuda.className = "mb-3 text-sm leading-relaxed text-stone-500";
-      ayuda.textContent = "Por defecto hay un sector RF en cada pata, a la altura de la torre. Puedes cambiar esa altura o quitarlo. La elevación muestra las caras A–B y B–C.";
+      ayuda.textContent = hayDos
+        ? "Elige a qué torre pertenece cada equipo. Por defecto hay RF en cada pata a la altura de esa torre. Cada torre sale en su propio plano de elevación."
+        : "Equipos en la torre: por defecto hay RF en cada pata a la altura de la torre. Si agregas una segunda torre, aquí podrás asignar cada equipo.";
       box.appendChild(ayuda);
       const lista = sesion.torre_equipos || [];
       if (lista.length) {
@@ -710,7 +774,8 @@
           li.className = "flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-800";
           const et = document.createElement("span");
           et.className = "min-w-[8rem] flex-1 font-medium";
-          et.textContent = e.nombre + " · pata " + (e.pata || "?");
+          const prefijo = hayDos ? ("T" + (e.torre_id || "1") + " · ") : "";
+          et.textContent = prefijo + e.nombre + " · pata " + (e.pata || "?");
           li.appendChild(et);
           const alt = input("number", "corto");
           alt.value = Number(e.altura).toFixed(2);
@@ -741,6 +806,17 @@
         });
         box.appendChild(ul);
       }
+      let torreSel = null;
+      if (hayDos) {
+        torreSel = document.createElement("select");
+        [["1", "Torre 1"], ["2", "Torre 2"]].forEach(([v, t]) => {
+          const o = document.createElement("option");
+          o.value = v;
+          o.textContent = t;
+          torreSel.appendChild(o);
+        });
+        control(torreSel, "corto");
+      }
       const tipo = document.createElement("select");
       [["mw", "MW (microonda)"], ["rf", "RF (sector)"], ["soporte", "Soporte vacío"]].forEach(([v, t]) => {
         const o = document.createElement("option");
@@ -765,12 +841,14 @@
       nom.classList.add("w-36");
       const fila = document.createElement("div");
       fila.className = "flex flex-wrap items-center gap-2";
+      if (torreSel) fila.appendChild(torreSel);
       fila.append(tipo, pata, alt, nom, boton("Agregar a torre", async () => {
         if (!alt.value) return;
         const r = await fetch("/api/sesion/" + sesion.id + "/torre_equipo", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            torre_id: torreSel ? torreSel.value : "1",
             tipo: tipo.value,
             pata: pata.value,
             altura: Number(alt.value),
@@ -954,8 +1032,10 @@
       p.className = "flex flex-wrap gap-2";
       if (archivos.planta) p.appendChild(enlace("PDF planta", archivos.planta));
       if (archivos.planta_dxf) p.appendChild(enlace("DXF planta", archivos.planta_dxf));
-      if (archivos.elevacion) p.appendChild(enlace("PDF elevación", archivos.elevacion));
-      if (archivos.elevacion_dxf) p.appendChild(enlace("DXF elevación", archivos.elevacion_dxf));
+      if (archivos.elevacion) p.appendChild(enlace("PDF elev. T1", archivos.elevacion));
+      if (archivos.elevacion_dxf) p.appendChild(enlace("DXF elev. T1", archivos.elevacion_dxf));
+      if (archivos.elevacion_t2) p.appendChild(enlace("PDF elev. T2", archivos.elevacion_t2));
+      if (archivos.elevacion_t2_dxf) p.appendChild(enlace("DXF elev. T2", archivos.elevacion_t2_dxf));
       box.append(tit, p);
       if (archivos.sitio) {
         const nota = document.createElement("p");
@@ -1047,6 +1127,7 @@
       lado.appendChild(form);
 
       lado.appendChild(formularioEquipo());
+      lado.appendChild(panelSegundaTorre());
       lado.appendChild(formularioTorreEquipos());
       if (sesion.modo === "croquis") lado.appendChild(listaLectura());
       if (!sesion.pendientes) {

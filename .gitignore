@@ -6,6 +6,7 @@ acad-mcp/
 Planos/
 salida/
 .cache_simbolos/
+.cache_merge/
 material/*.psd
 app/sesiones/
 TORRES.dwg

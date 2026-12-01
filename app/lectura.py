@@ -62,11 +62,15 @@ def responder(sesion: dict, duda_id: str, accion: str, valor, nota: str) -> None
 
 def responder_lote(sesion: dict, respuestas: list[dict]) -> None:
     """Aplica varias respuestas de una vez (formulario con Tab + un solo Enviar)."""
-    geometricos = {"ancho", "fondo", "torre_base", "tipo_torre", "hay_torre"}
+    geometricos = {
+        "ancho", "fondo", "torre_base", "tipo_torre", "hay_torre",
+        "torre_base_2", "tipo_torre_2", "torre_altura_2",
+    }
+    alturas = {"torre_altura", "torre_altura_2"}
     prev = {
         d["id"]: d.get("respuesta")
         for d in sesion["dudas"]
-        if d["id"] in geometricos or d["id"] == "torre_altura"
+        if d["id"] in geometricos or d["id"] in alturas
     }
     for item in respuestas:
         responder(
@@ -78,13 +82,49 @@ def responder_lote(sesion: dict, respuestas: list[dict]) -> None:
         )
     # Si cambió geometría de predio/torre, hay que rearmar piezas al acomodar.
     for item in respuestas:
-        if item["id"] not in geometricos and item["id"] != "torre_altura":
+        if item["id"] not in geometricos and item["id"] not in alturas:
             continue
         antes = prev.get(item["id"])
         ahora = next(d.get("respuesta") for d in sesion["dudas"] if d["id"] == item["id"])
         if antes != ahora and item["id"] in geometricos:
             sesion["piezas"] = []
             break
+
+
+def tiene_segunda_torre(sesion: dict) -> bool:
+    return any(d.get("id") == "tipo_torre_2" for d in sesion.get("dudas") or [])
+
+
+def agregar_segunda_torre(sesion: dict) -> None:
+    """Añade campos de la torre 2 (tipo, base, altura). Máximo dos torres por sitio."""
+    if tiene_segunda_torre(sesion):
+        return
+    sesion["dudas"].extend([
+        _opciones(
+            "tipo_torre_2",
+            "Tipo de la segunda torre",
+            TIPOS_TORRE,
+            "Misma lógica que la primera: autosoportada, monopolo o arriostrada.",
+        ),
+        _numero("torre_base_2", "Base de la segunda torre (m)"),
+        _numero("torre_altura_2", "Altura de la segunda torre (m)"),
+    ])
+    sesion["num_torres"] = 2
+    sesion["piezas"] = []
+
+
+def quitar_segunda_torre(sesion: dict) -> None:
+    ids = {"tipo_torre_2", "torre_base_2", "torre_altura_2"}
+    sesion["dudas"] = [d for d in sesion.get("dudas") or [] if d.get("id") not in ids]
+    sesion["num_torres"] = 1
+    sesion["torre_equipos"] = [
+        e for e in (sesion.get("torre_equipos") or [])
+        if str(e.get("torre_id") or "1") != "2"
+    ]
+    sesion["rf_punta_listo_2"] = False
+    if sesion.get("piezas"):
+        sesion["piezas"] = [p for p in sesion["piezas"] if p.get("id") != "torre2"]
+    sesion["piezas"] = []
 
 
 def _agregar_si_falta(sesion: dict, duda: dict) -> None:

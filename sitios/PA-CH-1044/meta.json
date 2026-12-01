@@ -1,0 +1,13 @@
+{
+  "clave": "PA-CH-1044",
+  "archivo_origen": "Captura de pantalla 2026-12-01 072547.png",
+  "sesion_id": "cd61e0ad0579",
+  "salidas": {
+    "planta": "PA-CH-1044-PLANTA.pdf",
+    "planta_dxf": "PA-CH-1044-PLANTA.dxf",
+    "elevacion": "PA-CH-1044-ELEVACION.pdf",
+    "elevacion_dxf": "PA-CH-1044-ELEVACION.dxf",
+    "elevacion_t2": null,
+    "elevacion_t2_dxf": null
+  }
+}
